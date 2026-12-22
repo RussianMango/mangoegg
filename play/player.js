@@ -47,7 +47,6 @@ export const TOPS = [
 export const BOTTOMS = [
   { id: 'pants', mesh: 'Bottom_Pants', name: 'Cargo pants' },
   { id: 'skirt', mesh: 'Bottom_Skirt', name: 'Pleated skirt' },
-  { id: 'panties', mesh: 'Bottom_Panties', name: 'Panties' },
 ];
 // Guild reward outfits: whole sets (top and bottoms together), earned from guild quests and never sold.
 export const SETS = [
@@ -220,6 +219,7 @@ export async function loadPlayer(b64, maskUrl) {
     const t = set ? null : TOPS.find(x => x.id === top) || TOPS[0], b = set ? null : BOTTOMS.find(x => x.id === bottom) || BOTTOMS[1];
     for (const x of TOPS) { const m = model.getObjectByName(x.mesh); if (m) m.visible = x === t; }
     for (const x of BOTTOMS) { const m = model.getObjectByName(x.mesh); if (m) m.visible = x === b; }
+    { const m = model.getObjectByName('Bottom_Panties'); if (m) m.visible = false; } // that bottom is out of the game: the mesh stays hidden everywhere
     for (const x of SETS) for (const n of x.meshes) { const m = model.getObjectByName(n); if (m) m.visible = x === set; }
   }
   const hasSet = id => { const x = SETS.find(k => k.id === id); return !!x && x.meshes.every(n => model.getObjectByName(n)); };

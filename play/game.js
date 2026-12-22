@@ -1065,6 +1065,7 @@ function guildInvite() {
 let lookKey = '';
 function applyLook() {
   const L = save.look;
+  if (!BOTTOMS.some(b => b.id === L.bottom)) L.bottom = 'skirt'; // a removed bottom falls back to a covered one
   if (L.top.startsWith('set:') && !(hasReward(L.top.slice(4)) && P.hasSet(L.top.slice(4)))) { L.top = 'jacket'; if (!BOTTOMS.some(b => b.id === L.bottom)) L.bottom = 'skirt'; }
   P.setOutfit(L.top, L.bottom);
   const k = L.colour + '|' + L.hair; if (k !== lookKey) { lookKey = k; P.paint(L.colour, L.hair); for (const x in lookPics) delete lookPics[x]; }
