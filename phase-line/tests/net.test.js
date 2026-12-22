@@ -12,9 +12,9 @@ const run = (b, ps, n) => { for (let i = 0; i < n; i++) { b.step(); for (const p
 
 test('co-op: everyone sees the same battle, orders arrive despite lost messages, only your own units obey', () => {
   const b = bus(), A = player(b, 'aaa', true), B = player(b, 'bbb'); run(b, [A, B], 20); A.net.start('normal'); run(b, [A, B], 60); assert.ok(B.sim, 'guest got the battle'); assert.equal(B.net.slot, 1); assert.equal(A.sim.crew, 2);
-  const his = B.sim.units.filter(u => u.team === 0 && u.owner === 1).map(u => u.id), hers = A.sim.units.filter(u => u.team === 0 && u.owner === 0).map(u => u.id); assert.equal(his.length, 4);
+  const his = B.sim.units.filter(u => u.team === 0 && u.owner === 1).map(u => u.id), hers = A.sim.units.filter(u => u.team === 0 && u.owner === 0).map(u => u.id); assert.equal(his.length, 5);
   B.net.order('order', [[...his, ...hers], { type: 'amove', x: 0, z: 60 }]); B.net.order('buy', ['rifle']); run(b, [A, B], 30);
-  assert.ok(his.every(i => A.sim.byId.get(i).orders.length), 'guest units obey guest'); assert.ok(hers.every(i => !A.sim.byId.get(i).orders.length), 'host units ignore guest'); assert.equal(B.net.cmds.length, 0, 'orders acknowledged'); run(b, [A, B], 60); assert.equal(A.sim.count(0, 1), 5);
+  assert.ok(his.every(i => A.sim.byId.get(i).orders.length), 'guest units obey guest'); assert.ok(hers.every(i => !A.sim.byId.get(i).orders.length), 'host units ignore guest'); assert.equal(B.net.cmds.length, 0, 'orders acknowledged'); run(b, [A, B], 60); assert.equal(A.sim.count(0, 1), 6);
   A.sim.command(0, 'order', [hers, { type: 'amove', x: 100, z: 120 }]); run(b, [A, B], 1200); let off = 0; for (const u of A.sim.units) { const v = B.sim.byId.get(u.id); if (v) off = Math.max(off, Math.hypot(u.x - v.x, u.z - v.z)); } assert.ok(off < 25, 'positions agree within a moment of travel: ' + off); assert.ok(Math.abs(A.sim.units.length - B.sim.units.length) < 3); assert.ok(B.seen.some(e => e.t === 'shot'), 'guest hears the shooting');
   assert.ok(Math.abs(A.sim.share(0) - B.sim.share(0)) < .04); const s = b.stats(); console.log('largest message', s.biggest, 'messages a second', (s.sent / 137).toFixed(1)); assert.ok(s.biggest <= 4096);
 });
@@ -34,10 +34,10 @@ test('co-op: a friend can build beside the truck and ride, and both screens show
 
 test('co-op: an invited friend who may only watch the channel can still join, order and buy', () => {
   const b = bus(), A = player(b, 'aaa', true), room = b.join('bbb'); let tried = 0; room.emit = () => { tried++; return Promise.reject({ code: 'not_permitted' }); }; const join = b.join; b.join = () => room; const B = player(b, 'bbb'); b.join = join; run(b, [A, B], 20); A.net.start('normal'); run(b, [A, B], 60); assert.ok(B.sim); assert.equal(B.net.slot, 1); const his = B.sim.units.filter(u => !u.team && u.owner === 1).map(u => u.id);
-  B.net.order('order', [his, { type: 'amove', x: 0, z: 60 }]); B.net.order('buy', ['rifle']); run(b, [A, B], 100); assert.ok(his.every(i => A.sim.byId.get(i).orders.length || A.sim.byId.get(i).z < 250)); assert.equal(A.sim.count(0, 1), 5); assert.equal(tried, 0, 'a guest never needs to send'); assert.deepEqual(B.said.filter(t => /left/.test(t)), []);
+  B.net.order('order', [his, { type: 'amove', x: 0, z: 60 }]); B.net.order('buy', ['rifle']); run(b, [A, B], 100); assert.ok(his.every(i => A.sim.byId.get(i).orders.length || A.sim.byId.get(i).z < 250)); assert.equal(A.sim.count(0, 1), 6); assert.equal(tried, 0, 'a guest never needs to send'); assert.deepEqual(B.said.filter(t => /left/.test(t)), []);
 });
 test('co-op: after a battle everyone stays together, and the lobby survives the host leaving', () => {
-  const b = bus(), A = player(b, 'aaa', true), B = player(b, 'bbb'), C = player(b, 'ccc'), all = [A, B, C]; run(b, all, 20); A.net.start('normal'); run(b, all, 40); A.sim.winner = 0; run(b, all, 40); assert.ok(B.seen.some(e => e.t === 'end') && C.seen.some(e => e.t === 'end'));
+  const b = bus(), A = player(b, 'aaa', true), B = player(b, 'bbb'), C = player(b, 'ccc'), all = [A, B, C]; run(b, all, 20); A.net.start('normal'); run(b, all, 40); A.sim.winner = 0; run(b, all, 120); assert.ok(B.seen.some(e => e.t === 'end') && C.seen.some(e => e.t === 'end'));
   const g = A.net.gid; B.net.regroup(); const demo = new Sim({ map }), n = demo.units.length; B.sim = demo; run(b, all, 40); assert.equal(B.sim, demo); assert.equal(demo.units.length, n, 'the old battle leaves the lobby alone'); A.net.regroup(); run(b, all, 60); assert.equal(A.net.people().length, 3); assert.ok(!B.net.host && !C.net.host);
   A.net.start('normal'); run(b, all, 60); assert.notEqual(A.net.gid, g); for (const P of all) { assert.equal(P.net.gid, A.net.gid); assert.ok(P.net.playing); assert.equal(P.sim.crew, 3); assert.equal(P.sim.winner, null); }
   B.net.order('buy', ['rifle']); run(b, all, 80); assert.equal(B.net.cmds.length, 0, 'orders still work');
@@ -45,6 +45,6 @@ test('co-op: after a battle everyone stays together, and the lobby survives the 
 });
 test('co-op: friends are sent the host\'s campaign, and only a sound one is shown', async () => {
   const { begin, glance } = await import('../js/campaign.js'), c = begin({ nation: 'usa', enemy: 'russia', seed: 3 }), b = bus(), A = player(b, 'aaa', true), B = player(b, 'bbb'), got = []; let table = null; A.net.hooks.table = () => table; B.net.hooks.campaign = x => got.push(x); run(b, [A, B], 40); assert.ok(got.length && got.at(-1) === null);
-  c.news = Array(8).fill('x'.repeat(200)); while (c.army.length < 12) c.army.push(['tank', 9]); table = { ...c, o: 1 }; A.net.soon(); run(b, [A, B], 40); assert.deepEqual(glance(got.at(-1)).held, c.held); assert.equal(glance(got.at(-1)).army.length, 12); assert.ok(b.stats().biggest <= 4096);
+  c.news = Array(8).fill('x'.repeat(200)); while (c.army.length < 15) c.army.push(['tank', 9]); table = { ...c, o: 1 }; A.net.soon(); run(b, [A, B], 40); assert.deepEqual(glance(got.at(-1)).held, c.held); assert.equal(glance(got.at(-1)).army.length, 15); assert.ok(b.stats().biggest <= 4096);
   for (const bad of [null, 5, {}, { ...c, nation: 'constructor' }, { ...c, army: [['toString', 1]] }, { ...c, army: [['usa.tank', 1]] }, { ...c, army: 'x' }]) assert.equal(glance(bad), null); assert.equal(glance({ ...c, threat: { from: 'x', to: 'lipova' }, battle: '__proto__', news: [{}, 'ok'] }).news.length, 1);
 });

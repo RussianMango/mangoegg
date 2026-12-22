@@ -48,7 +48,7 @@ export const NATIONS = {
   ukraine: { name: 'Ukraine', short: 'Ukraine', camo: 3, paint: '#6f7752', cloth: '#757a55', vest: '#55593c', band: '#3f8fe0', units: {
     rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-74 and CZ Bren 2', mg: 'PKM', law: 'RPG-7' } },
     at:     { name: 'Stugna-P team', tag: 'Stugna-P', arms: { atgm: 'Stugna-P', rifle: 'AK-74 rifles' } },
-    drone:  { name: 'FPV drone team', tag: 'FPV drones', cost: 100, arms: { fpv: 'FPV drones', rifle: 'AK-74 rifles' } },
+    drone:  { name: 'FPV drone team', tag: 'FPV drones', cost: 85, arms: { fpv: 'FPV drones', rifle: 'AK-74 rifles' } },
     recon:  { name: 'Kozak-2M', tag: 'Kozak-2M', look: 'kozak', arms: { hmg: 'M2 .50 cal' } },
     ifv:    { name: 'BTR-4E Bucephalus', tag: 'BTR-4E', look: 'btr4', move: 'wheel', cost: 165, weapons: ['ac30', 'tow', 'coax'], arms: { ac30: 'ZTM-1 30 mm', tow: 'Barrier missiles', coax: 'KT-7.62' } },
     tank:   { name: 'T-64BV', tag: 'T-64BV', look: 't64', cost: 205, armour: [440, 180, 65], weapons: ['gun125', 'coax'], arms: { gun125: '2A46M 125 mm', coax: 'PKT' } },

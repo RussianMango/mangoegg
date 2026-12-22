@@ -30,11 +30,11 @@ export const WEAPONS = {
 
 // armour: [front, side, rear]; seats: how many men can ride
 export const UNITS = {
-  rifle:  { name: 'Rifle squad',    short: 'Rifles', sym: 'inf',  move: 'foot',  cost: 60,  men: 8, hp: 96,  speed: 6,  vision: 135, radius: 3.2, armour: [0,0,0], weapons: ['rifle','mg','law'],
+  rifle:  { name: 'Rifle squad',    short: 'Rifles', sym: 'inf',  move: 'foot',  cost: 45,  men: 8, hp: 96,  speed: 6,  vision: 135, radius: 3.2, armour: [0,0,0], weapons: ['rifle','mg','law'],
             hint: 'Holds woods and villages. Its rocket gunner ambushes armour.' },
-  at:     { name: 'Missile team',   short: 'Missile', sym: 'at',  move: 'foot',  cost: 95,  men: 4, hp: 48,  speed: 5.4,vision: 165, radius: 2.6, armour: [0,0,0], weapons: ['atgm','rifle'],
+  at:     { name: 'Missile team',   short: 'Missile', sym: 'at',  move: 'foot',  cost: 80,  men: 4, hp: 48,  speed: 5.4,vision: 165, radius: 2.6, armour: [0,0,0], weapons: ['atgm','rifle'],
             hint: 'Kills tanks at long range. Must stand still to fire.' },
-  drone:  { name: 'Drone team',     short: 'Drones', sym: 'drone', move: 'foot', cost: 110, men: 3, hp: 36, speed: 5.4, vision: 110, radius: 2.4, armour: [0,0,0], weapons: ['fpv','rifle'],
+  drone:  { name: 'Drone team',     short: 'Drones', sym: 'drone', move: 'foot', cost: 95, men: 3, hp: 36, speed: 5.4, vision: 110, radius: 2.4, armour: [0,0,0], weapons: ['fpv','rifle'],
             hint: 'Flies attack drones over cover at anything your side can see.' },
   uav:    { name: 'Spotter drone',  short: 'Spotter', sym: 'uav', move: 'air', alt: 30, cost: 45, hp: 9, speed: 17, vision: 205, radius: 1.6, turn: 3, armour: [0,0,0], weapons: [],
             hint: 'Hovers over the front and finds targets for drones and artillery.' },
@@ -55,10 +55,10 @@ export const UNITS = {
 };
 
 export const RULES = {
-  dt: 0.1, cap: 22, tickets: 500, startPoints: 1000, foePoints: 700,
+  dt: 0.1, cap: 30, tickets: 500, startPoints: 1000, foePoints: 700,
   baseIncome: 3.6, objIncome: 0.9, landIncome: 3.3, bleed: 0.16, landBleed: 3.2, arrive: 5,
-  coop: { max: 4, income: 0.7, extraCap: 6, capMax: 34, start: ['tank', 'ifv', 'rifle'], join: ['tank', 'rifle'] }, // each co-op player's share
-  start: ['tank', 'ifv', 'recon', 'rifle', 'rifle', 'truck'],
+  coop: { max: 4, income: 0.7, extraCap: 6, capMax: 38, start: ['tank', 'ifv', 'rifle', 'rifle'], join: ['tank', 'rifle', 'rifle'] }, // each co-op player's share
+  start: ['tank', 'ifv', 'recon', 'rifle', 'rifle', 'rifle', 'rifle', 'at', 'truck'],
   giveWay: { side: 7.5, ahead: 9, seconds: 1.9, wait: 2 }, // how far infantry clear a vehicle's path, how early, and how long before they return
   react: { leash: 100, help: 55, retreat: 38 }, // how far units chase an attacker, how near friends must be to join in, how far they fall back
   hide: { seconds: 18, linger: 60, near: 15, scout: 34, aim: 1.2, shock: 1.5 }, // firing time that gives a hidden unit away, ticks a shot counts for, how close it is found on foot and by scouts, ambush bonus

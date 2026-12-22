@@ -2,14 +2,14 @@
 import { UNITS, RULES } from './data.js';
 import { PLACES, PLACE_IDS, neighbours } from './places.js';
 import { rng } from './map.js'; import { NATIONS } from './nations.js';
-export const ARMY_MAX = 12, GARRISON = 120;
+export const ARMY_MAX = 15, GARRISON = 120;
 export const WORTH = { village: 60, forest: 60, crossing: 70, airfield: 80, heights: 80, town: 110, works: 130, port: 130, city: 200 };
 const LENGTH = { village: 280, town: 420, city: 520 };
-const FOE = [[], ['ifv', 'rifle', 'rifle'], ['tank', 'ifv', 'rifle', 'rifle'], ['tank', 'ifv', 'rifle', 'rifle', 'at', 'mortar'], ['tank', 'tank', 'ifv', 'rifle', 'rifle', 'at', 'mortar', 'aa'], ['tank', 'tank', 'ifv', 'ifv', 'rifle', 'rifle', 'at', 'at', 'mortar', 'aa']];
+const FOE = [[], ['ifv', 'rifle', 'rifle', 'rifle'], ['tank', 'ifv', 'rifle', 'rifle', 'rifle', 'rifle'], ['tank', 'ifv', 'rifle', 'rifle', 'rifle', 'rifle', 'at', 'mortar'], ['tank', 'tank', 'ifv', 'rifle', 'rifle', 'rifle', 'rifle', 'at', 'at', 'mortar', 'aa'], ['tank', 'tank', 'ifv', 'ifv', 'rifle', 'rifle', 'rifle', 'rifle', 'rifle', 'at', 'at', 'mortar', 'aa']];
 const HOME = ['lipova', 'stavny'], GOAL = 'varosk', RESERVE = ['tank', 'rifle', 'rifle'];
 
 export function begin({ nation, enemy, level = 'normal', seed = 1 }) {
-  return { v: 1, nation, enemy, level, seed, turn: 1, supplies: 200, army: ['tank', 'ifv', 'rifle', 'rifle', 'recon', 'truck'].map(r => [r, 0]), held: Object.fromEntries(PLACE_IDS.map(id => [id, HOME.includes(id) ? 0 : 1])), threat: null, guard: false, news: [`The enemy holds everything north of ${PLACES.lipova.name} and ${PLACES.stavny.name}. Take ${PLACES[GOAL].name} to end the war.`], battle: null, over: null, wins: 0, losses: 0 };
+  return { v: 1, nation, enemy, level, seed, turn: 1, supplies: 200, army: ['tank', 'ifv', 'rifle', 'rifle', 'rifle', 'recon', 'truck'].map(r => [r, 0]), held: Object.fromEntries(PLACE_IDS.map(id => [id, HOME.includes(id) ? 0 : 1])), threat: null, guard: false, news: [`The enemy holds everything north of ${PLACES.lipova.name} and ${PLACES.stavny.name}. Take ${PLACES[GOAL].name} to end the war.`], battle: null, over: null, wins: 0, losses: 0 };
 }
 export const mine = c => PLACE_IDS.filter(id => c.held[id] === 0);
 export const perk = (c, id) => c.held[id] === 0;

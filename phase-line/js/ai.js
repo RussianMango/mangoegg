@@ -1,7 +1,8 @@
 // Computer commander. Plays by the player's rules: same orders, same fog, same shop.
 import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
 import { BASES } from './map.js';
-const MIX = { rifle: 5, tank: 3.4, ifv: 3, at: 2, recon: 1.2, mortar: 1.5, truck: 1, heli: 1.3, aa: .9, drone: 2, uav: .9 };
+// How many of each the commander likes to have, compared with the others. Infantry carry the line and vehicles back them up.
+const MIX = { rifle: 13, tank: 3.4, ifv: 3, at: 3.6, recon: 1.1, mortar: 1.4, truck: 1, heli: 1.1, aa: .8, drone: 2.6, uav: .8 };
 const R = u => UNITS[u.type].role;
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

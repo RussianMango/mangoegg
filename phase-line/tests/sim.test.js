@@ -127,3 +127,8 @@ test('artillery: guided shells kill a parked tank, smoke blocks sight, and old s
   const q = new Sim({ map }); q.units = []; q.index(); const had = q.los(-14, 284, 3, -14, 240, 2); q.strike(0, 'smoke', -14, 262); for (let i = 0; i < 80; i++) q.step(); assert.ok(had && !q.los(-14, 284, 3, -14, 240, 2));
   const old = JSON.parse(JSON.stringify(new Sim({ map }))); old.teams[0].strikeCd = 30; old.teams[1].strikeCd = 0; old.strikes = [{ team: 0, x: 0, z: 0, at: 5, left: 12 }]; const r = new Sim({ map, saved: old }); for (let i = 0; i < 100; i++) r.step(); assert.equal(r.strikes.length, 0); assert.ok(r.ready(r.teams[0], 'barrage'));
 });
+
+test('the computer fields more infantry than vehicles, and still brings vehicles', () => {
+  let foot = 0, rest = 0, tanks = 0; for (const seed of [1, 2, 3]) { const s = new Sim({ map, seed }), seen = new Set(); while (s.winner == null && s.tick < 4500) { think(s, 0); think(s, 1); s.step(); s.events.length = 0; for (const u of s.units) if (u.team && !seen.has(u.id)) { seen.add(u.id); const d = UNITS[u.type]; if (d.move === 'foot') foot++; else rest++; if (d.role === 'tank') tanks++; } } }
+  assert.ok(foot > rest * 1.1, `${foot} infantry, ${rest} others`); assert.ok(tanks >= 3, tanks + ' tanks');
+});
