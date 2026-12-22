@@ -176,7 +176,7 @@ export function createStreet(ctx) {
 
   let W = null; // the current trip out
   const isBossWave = n => !W?.endless && n % BOSS_EVERY === 0;
-  function waveSpec(n) { return W?.endless ? endlessSpec(n) : stageMix(waveSpec0(n), n); }
+  function waveSpec(n) { return W?.tutorial ? ['drone', 'drone', 'drone', 'drone', 'drone', 'drone'] : W?.endless ? endlessSpec(n) : stageMix(waveSpec0(n), n); }
   // on an arcade stage, about a third of the matching enemies are swapped for that stage's own
   function stageMix(list, n) {
     if (!stage || W.mission) return list;
@@ -287,9 +287,10 @@ export function createStreet(ctx) {
     const endless = !!opts?.endless;
     clear(); stage = !endless && opts && opts.theme ? STAGES.find(t => t.theme === opts.theme) || null : null;
     buildArea(null, endless ? STAGES[Math.floor(Math.random() * STAGES.length)].theme : stage?.theme); combo = 0; slowT = 0;
-    W = { n: endless ? 1 : ctx.save.wave, phase: 'intro', t: 3, queue: [], spawnT: 0, kills: 0, first: true, lastBoss: ctx.save.lastBoss, endless };
-    announce(W.n);
+    W = { n: endless ? 1 : opts?.tutorial ? 1 : ctx.save.wave, phase: 'intro', t: 3, queue: [], spawnT: 0, kills: 0, first: true, lastBoss: ctx.save.lastBoss, endless, tutorial: !!opts?.tutorial };
+    if (W.tutorial) { W.type = 'mixed'; W.phase = 'cut'; } else announce(W.n); // the tutorial waits for the controls card, then starts its one wave
   }
+  function startTutorial() { if (W?.tutorial && W.phase === 'cut') { W.phase = 'intro'; W.t = 2.5; ctx.banner('Tutorial · Wave 1', 'Shoot every drone to finish'); } }
   // endless mode: the swarm never stops. Every wave is a swarm that grows and gets faster, with new drones mixed in as it goes
   function endlessSpec(n) {
     const list = [], budget = 10 + n * 5;
@@ -797,6 +798,7 @@ export function createStreet(ctx) {
         const r = M.tick(dt, missionApi(p)); if (r !== 'run') missionEnd(r === 'win');
       } else if (!W.queue.length && !enemies.length && !marks.length) {
         W.phase = 'clear'; W.t = W.endless ? 6 : BREAK; ctx.onWaveClear(W.n, W.endless); ctx.sfx('waveClear');
+        if (W.tutorial) { W.tutorial = false; ctx.onTutorialDone?.(); }
         if (W.endless) ctx.onEndlessWave?.(W.n); else { ctx.save.wave = W.n + 1; ctx.save.best = Math.max(ctx.save.best || 0, W.n); }
         for (const o of drops) if (o.kind === 'chip' || o.kind === 'loot' || o.kind === 'scrap') o.sweep = true;
         ctx.banner(`Wave ${W.n} cleared`, '');
@@ -914,7 +916,7 @@ export function createStreet(ctx) {
       e.flash = Math.max(0, e.flash - dt * 8); e.g.userData.mat.emissiveIntensity = e.flash * 1.5;
       // walkers stuck against breakable cover smash at it
       if (e.bump && !e.bump.dead && e.cd <= 0 && !(d < e.def.r + (aimObj ? O.r + 0.25 : 0.35))) { e.cd = 0.8; hitCover(e.bump, e.def.dmg, e.g.position.x + mx0(e) * e.def.r, e.g.position.z + mz0(e) * e.def.r); }
-      if (d < e.def.r + (aimObj ? O.r + 0.25 : 0.35) && e.cd <= 0) { e.cd = 0.8; if (aimObj) { O.hp -= e.def.dmg; burst(O.x, 1.2, O.z, 0xff4060, 6, 3); } else p.hurt(e.def.dmg, e.g.position.x, e.g.position.z, e.ai?.mode === 'pounce' ? { stun: true, bleed: true } : e.fx); }
+      if (d < e.def.r + (aimObj ? O.r + 0.25 : 0.35) && e.cd <= 0) { e.cd = 0.8; if (aimObj) { if (O.shield) burst(O.x, 1.2, O.z, 0x7fe8ff, 6, 3, true); else { O.hp -= e.def.dmg; burst(O.x, 1.2, O.z, 0xff4060, 6, 3); } } else p.hurt(e.def.dmg, e.g.position.x, e.g.position.z, e.ai?.mode === 'pounce' ? { stun: true, bleed: true } : e.fx); }
       if (e.def.snipe) { // a red laser locks on for a moment, then one fast, hard shot
         if (e.aimT > 0) {
           e.aimT -= edt; laserOn(e, d, true);
@@ -1002,7 +1004,7 @@ export function createStreet(ctx) {
       }
       if (!dead && insideBox(s.m.position.x, s.m.position.z, boxes)) { dead = true; const c = coverAt(s.m.position.x, s.m.position.z); if (c) hitCover(c, s.dmg, s.m.position.x, s.m.position.z); }
       if (!dead && pd < s.r) { p.hurt(s.dmg, s.m.position.x - s.vx, s.m.position.z - s.vz, s.fx); dead = true; }
-      { const O = W?.mission?.core; if (!dead && O && O.hp > 0 && Math.hypot(s.m.position.x - O.x, s.m.position.z - O.z) < O.r + 0.3) { O.hp -= s.dmg; dead = true; } }
+      { const O = W?.mission?.core; if (!dead && O && O.hp > 0 && Math.hypot(s.m.position.x - O.x, s.m.position.z - O.z) < O.r + 0.3) { if (O.shield) burst(s.m.position.x, s.m.position.y, s.m.position.z, 0x7fe8ff, 4, 2, true); else O.hp -= s.dmg; dead = true; } }
       if (dead) { burst(s.m.position.x, 1.1, s.m.position.z, 0xff4060, 4, 2); scene.remove(s.m); bolts.splice(i, 1); }
     }
     pickT -= dt; if (pickT <= 0) pickN = 0;
@@ -1073,7 +1075,7 @@ export function createStreet(ctx) {
     clear(); W = null;
   }
 
-  const enemyList = () => enemies.map(e => ({ x: e.g.position.x, z: e.g.position.z, kind: e.kind }));
+  const enemyList = () => enemies.map(e => ({ x: e.g.position.x, z: e.g.position.z, kind: e.kind, target: !!e.target }));
   function setShadows(on) { moon.castShadow = on; }
-  return { stage: () => stage, enterMission, mission: () => W?.mission || null, theme: () => area?.theme, emp, rage, melee, stimFx, dropStim, setShadows, area: () => area, enemyList, scene, bounds: BOUNDS, boxes, spawn: SPAWN, home: HOME, enter, clear, update, fire, status, nearHome, leave, nextWave, bossModel };
+  return { startTutorial, tutorial: () => !!W?.tutorial, stage: () => stage, enterMission, mission: () => W?.mission || null, theme: () => area?.theme, emp, rage, melee, stimFx, dropStim, setShadows, area: () => area, enemyList, scene, bounds: BOUNDS, boxes, spawn: SPAWN, home: HOME, enter, clear, update, fire, status, nearHome, leave, nextWave, bossModel };
 }

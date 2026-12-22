@@ -110,6 +110,8 @@ export async function loadPlayer(b64, maskUrl) {
   if (pistol) pistol.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { pistolMats[m.name] = m; }); });
   // the updated model ships its own clips: Idle, Walk, Run, Shoot, Run_Shoot
   const mixer = gltf.animations.length ? new THREE.AnimationMixer(model) : null;
+  // every bone's own rest pose: bones that the playing clips don't animate (fingers after a melee grip, say) go back to it each frame instead of staying stuck
+  const allBones = []; model.traverse(o => { if (o.isBone) { o.userData.q0 = o.quaternion.clone(); o.userData.p0 = o.position.clone(); allBones.push(o); } });
   const acts = {};
   if (mixer) for (const c of gltf.animations) acts[c.name.split('|').pop()] = mixer.clipAction(c);   // newer exports name clips 'Rig|Rig|Idle'
   // fluid blending: every clip has its own weight that eases toward a target each frame, and the weights are
@@ -295,6 +297,7 @@ export async function loadPlayer(b64, maskUrl) {
       want('Idle', idle); want('Walk', walk); want('Run', run * (1 - idle));
     }
     blend(dt);
+    for (const b of allBones) { b.quaternion.copy(b.userData.q0); b.position.copy(b.userData.p0); }
     mixer.update(dt);
     // a procedural layer on top: lean into speed, bank into turns, flinch when hit, wobble when stunned
     const yaw = g.rotation.y; if (mot.yaw == null) mot.yaw = yaw; let dy = yaw - mot.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); mot.yaw = yaw;
@@ -410,7 +413,7 @@ export async function loadPlayer(b64, maskUrl) {
     for (const k in guns) guns[k].visible = armed && guns[k] === held;
     showBlade();
   }
-  function setArmed(on) { armed = on; setGun(gunId); }
+  function setArmed(on) { armed = on; if (!on) { atk = null; } setGun(gunId); } // unarmed (at home): drop any swing so her hands come back empty and relaxed
   function gunPreview(id) { // a copy of a gun's model, for the shop pictures
     if (id === 'stinger') return pistol ? pistol.clone() : null;
     return makeGun(id);

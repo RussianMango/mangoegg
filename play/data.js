@@ -19,8 +19,6 @@ export const GUNS = [
     dmg: 7, interval: 0.55, pellets: 1, spread: 0, jitter: 0, speed: 34, life: 1.0, pierce: 2, look: 'slug' },
   { id: 'nova', name: 'Nova burst', desc: 'Three ion bolts at once in a tight fan.', rare: true, cost: 0, inf: 0,
     dmg: 1.6, interval: 0.3, pellets: 3, spread: 0.14, jitter: 0.01, speed: 30, life: 1.0, pierce: 1, look: 'ion' },
-  { id: 'ripper', name: 'Chain ripper', desc: 'A rotary gun that never stops. Wild, loud, and devastating.', rare: true, cost: 0, inf: 0,
-    dmg: 0.6, interval: 0.045, pellets: 1, spread: 0, jitter: 0.11, speed: 28, life: 0.85, pierce: 0, look: 'brass' },
 ];
 
 // Clothing. Each outfit sets her colours and gives a bonus while worn.

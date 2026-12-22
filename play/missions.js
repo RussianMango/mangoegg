@@ -232,7 +232,7 @@ const BUILD = {
     const wall = (x, z, w, d) => { K.box(w, 1.5, d, K.std({ color: 0x3a3646, roughness: 0.7 }), x, 0.75, z); K.box(w + 0.05, 0.08, d + 0.05, K.glow(0xff3050, 1.2), x, 1.52, z); K.solid(x, z, w, d); };
     // the commander's bunker: walls on three sides, a doorway facing west
     wall(9.5, -9.6, 8, 0.5); wall(9.5, -2.4, 8, 0.5); wall(13.5, -6, 0.5, 7.7);
-    wall(5.5, -8.4, 0.5, 2.0); wall(5.5, -3.6, 0.5, 2.0);
+    wall(5.5, -8.9, 0.5, 1.0); wall(5.5, -3.1, 0.5, 1.0); // a wide doorway, so the commander can come out after her instead of getting stuck inside
     K.box(1.6, 1.2, 1.6, K.std({ color: 0x5a5a66, metalness: 0.6 }), 10.5, 0.6, -8.3); K.solid(10.5, -8.3, 1.6, 1.6);
     K.box(1.6, 1.2, 1.6, K.std({ color: 0x5a5a66, metalness: 0.6 }), 10.5, 0.6, -3.7); K.solid(10.5, -3.7, 1.6, 1.6);
     K.sign('COMMAND', '#ff3050', 9.5, 3.2, -9.3, 3.2);
@@ -240,17 +240,103 @@ const BUILD = {
     for (const [x, z, c] of [[2, -8.5, 0xff6fc0], [-14.6, 0, 0x70e8ff], [14.8, 6, 0xa070ff], [12.8, -6, 0xff3050]]) K.lamp(x, z, c, 3, 12);
   },
   heist(K, M, g) {
-    M.shards = [[-12.4, -7.2], [12.5, -8.2], [3, 7.4]].map(([x, z]) => {
-      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), K.glow(0xff4fa8, 2.6)); m.position.set(x, 1, z); g.add(m);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4fa8, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.set(x, 3, z); g.add(beam);
-      K.anims.push((t, dt) => { m.rotation.y += dt * 2; m.position.y = 1 + Math.sin(t * 3 + x) * 0.15; });
-      return { x, z, m, beam, got: false };
-    });
-    // pillars around each shard, leaving one way in
-    for (const [x, z] of [[-10.6, -8.6], [-10.6, -5.8], [-13.8, -4.9], [10.8, -9.4], [10.8, -6.6], [13.8, -5.9], [1.2, 6.4], [4.8, 6.4], [3, 9.2]]) pillar(K, x, z, 6);
-    for (const [x, z] of [[-3, 0], [6, -2], [-7, 5], [8, 3]]) crate(K, x, z, 1.2, 0x4a5a50);
-    for (const [x, z, c] of [[-12.4, -9.8, 0x60ff70], [12.5, -10.2, 0x60ff70], [-14.8, 3, 0xffb060], [-4, -9.5, 0x60ff70]]) K.lamp(x, z, c, 3.2, 9);
+    // the drains are now a maze: a start room, a long main tunnel, side rooms and two locked security doors.
+    // Order: shard in the west cistern, red keycard in the south pump room, red door to the north vault (shard + blue card), blue door to the east vault (last shard).
+    const H = 2.4, T = 0.5;
+    const wallT = canvasTex(256, 128, (x, w, h) => { x.fillStyle = '#5a5c54'; x.fillRect(0, 0, w, h);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { x.fillStyle = `hsl(80,${5 + Math.random() * 6}%,${46 + Math.random() * 12}%)`; x.fillRect(c * 64 + (r % 2) * 32 - 32, r * 32 + 1, 62, 30); }
+      for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,0,0'},${Math.random() * .08})`; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      const gr = x.createLinearGradient(0, h * 0.7, 0, h); gr.addColorStop(0, 'rgba(30,50,20,0)'); gr.addColorStop(1, 'rgba(30,60,20,.55)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }, { repeat: [2, 1] });
+    const conc = K.std({ color: 0xc8cabc, roughness: 0.85, map: wallT, emissive: 0xffffff, emissiveMap: wallT, emissiveIntensity: 0.1 });
+    // the tops: a steel grating with a lit edge, so the solid parts read as solid from above
+    const capT = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#3a3e3a'; x.fillRect(0, 0, w, h); x.fillStyle = '#20231f'; for (let i = 0; i < 8; i++) for (let k = 0; k < 8; k++) x.fillRect(i * 16 + 3, k * 16 + 3, 10, 10); }, { repeat: [3, 3] });
+    const trim = K.glow(0x60ff70, 0.9), capM = K.std({ color: 0x9aa098, map: capT, roughness: 0.6, metalness: 0.5 });
+    M.walls = [];
+    const wall = (x0, z0, x1, z1) => { // axis-aligned wall segment from (x0,z0) to (x1,z1)
+      const ew = Math.abs(z1 - z0) < 0.01, w = ew ? Math.abs(x1 - x0) : T, d = ew ? T : Math.abs(z1 - z0), x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+      if (w < 0.05 || d < 0.05) return;
+      const mats = [conc.clone(), capM.clone(), trim.clone()];
+      const a = K.box(w, H, d, mats[0], x, H / 2, z), b = K.box(w + 0.06, 0.12, d + 0.06, mats[1], x, H + 0.06, z), c = K.box(ew ? w : 0.04, 0.05, ew ? 0.04 : d, mats[2], x, H - 0.25, ew ? z + T / 2 + 0.01 : z);
+      K.solid(x, z, w, d);
+      if (ew) M.walls.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z, mats, op: 1 });
+    };
+    const block = (x0, z0, x1, z1) => { // solid fill where there's no room: rock under a grimy cap
+      const w = x1 - x0, d = z1 - z0; K.box(w, H, d, conc, (x0 + x1) / 2, H / 2, (z0 + z1) / 2); K.box(w, 0.1, d, capM, (x0 + x1) / 2, H + 0.05, (z0 + z1) / 2); K.solid((x0 + x1) / 2, (z0 + z1) / 2, w, d); };
+    // outer shell
+    wall(-15.75, -11.25, -15.75, 10.5); wall(15.75, -11.25, 15.75, 10.5); wall(-16, -11.25, 16, -11.25);
+    // start room (north west): door south to the main tunnel
+    wall(-5, -11.25, -5, -2); wall(-15.5, -2, -11.3, -2); wall(-8.7, -2, -5, -2);
+    // north vault (north east), red door at x 10
+    wall(5, -11.25, 5, -2); wall(5, -2, 8.7, -2); wall(11.3, -2, 15.5, -2);
+    // the rock between them, north of the tunnel
+    block(-4.75, -11, 4.75, -2.25);
+    // west cistern (south west), open door north
+    wall(-15.5, 2, -11.3, 2); wall(-8.7, 2, -5, 2); wall(-5, 2, -5, 10.5);
+    // east vault (south east), blue door at x 10
+    wall(5, 2, 8.7, 2); wall(11.3, 2, 15.5, 2); wall(5, 2, 5, 10.5);
+    // short hallway south from the tunnel into the pump room
+    wall(-4.75, 2, -1.2, 2); wall(1.2, 2, 4.75, 2); wall(-1.2, 2, -1.2, 4.5); wall(1.2, 2, 1.2, 4.5);
+    wall(-2.5, 4.5, -1.2, 4.5); wall(1.2, 4.5, 2.5, 4.5); wall(-2.5, 4.5, -2.5, 10.5); wall(2.5, 4.5, 2.5, 10.5);
+    block(-4.75, 2.25, -2.75, 10.5); block(2.75, 2.25, 4.75, 10.5); block(-2.45, 2.25, -1.45, 4.25); block(1.45, 2.25, 2.45, 4.25);
+    // room signs on the walls
     floatLabel(g, 'EXTRACT', '#a070ff', -9, 2.6, -9.6);
+    K.sign('CISTERN', '#60ff70', -12.8, 2.0, 2.27, 2.2); K.sign('PUMPS', '#60ff70', 0, 2.0, 4.77, 1.8);
+    K.sign('VAULT A', '#ff3050', 13.4, 2.0, -1.73, 2.2); K.sign('VAULT B', '#3fa8ff', 13.4, 2.0, 2.27, 2.2);
+    // locked security doors: heavy shutters with a coloured strip and a card reader
+    const door = (col, x, z, label, side) => { // side: which way the reader faces (+1 south, -1 north)
+      const grp = new THREE.Group(); g.add(grp); grp.position.set(x, 0, z);
+      const plate = K.std({ color: 0x8a8e9a, roughness: 0.4, metalness: 0.6, emissive: col, emissiveIntensity: 0.06 });
+      K.box(2.6, H, 0.32, plate, 0, H / 2, 0, grp);
+      for (const y of [0.5, 1.2, 1.9]) K.box(2.62, 0.06, 0.34, K.std({ color: 0x15161b, metalness: 0.6 }), 0, y, 0, grp);
+      const strip = K.box(2.2, 0.12, 0.36, K.glow(col, 2.2), 0, 1.55, 0, grp);
+      K.box(0.3, 0.42, 0.12, K.std({ color: 0x18181e, metalness: 0.5 }), x + 1.75, 1.2, z + side * 0.31);
+      const led = K.box(0.16, 0.08, 0.06, K.glow(col, 3), x + 1.75, 1.34, z + side * 0.38);
+      for (const f of [1, -1]) { const lab = K.sign(label, '#' + col.toString(16).padStart(6, '0'), 0, 0.85, 0, 1.6); grp.add(lab); lab.position.set(0, 0.85, f * 0.18); lab.rotation.y = f > 0 ? 0 : Math.PI; }
+      // it fades like a wall when she's behind it
+      const mats = []; grp.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); mats.push(o.material); } });
+      M.walls.push({ x0: x - 1.3, x1: x + 1.3, z, mats, op: 1 });
+      return { x, z, grp, strip, led, open: false, k: 0, box: null, col };
+    };
+    M.doors = { red: door(0xff3050, 10, -2, 'RED KEY', 1), blue: door(0x3fa8ff, 10, 2, 'BLUE KEY', -1) };
+    // keycards: a thin card turning on a little lit plinth
+    const card = (col, x, z) => {
+      K.cyl(0.32, 0.5, K.std({ color: 0x2a2c30, metalness: 0.6, roughness: 0.4 }), x, 0.25, z, 16); K.cyl(0.34, 0.04, K.glow(col, 1.6), x, 0.5, z, 16);
+      const c = new THREE.Group(); c.position.set(x, 1.05, z); g.add(c);
+      K.box(0.36, 0.5, 0.025, K.std({ color: 0xe8e8f0, roughness: 0.3, metalness: 0.2 }), 0, 0, 0, c);
+      K.box(0.37, 0.12, 0.03, K.glow(col, 2.4), 0, 0.14, 0, c);
+      K.box(0.1, 0.08, 0.035, K.std({ color: 0xd8b040, metalness: 0.9, roughness: 0.3 }), -0.08, -0.06, 0, c);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.03, z); g.add(ring);
+      K.anims.push((t, dt) => { c.rotation.y += dt * 1.6; c.position.y = 1.05 + Math.sin(t * 2.4 + x) * 0.07; ring.material.opacity = 0.35 + Math.sin(t * 4) * 0.15; });
+      return { x, z, c, ring, got: false };
+    };
+    M.cards = { red: card(0xff3050, 0, 8.4), blue: card(0x3fa8ff, 7.2, -8.6) };
+    // data shards: a cut crystal data core with a metal collar and gold contacts, hovering over a server cradle
+    const shardM = new THREE.MeshPhysicalMaterial({ color: 0xff7fc4, emissive: 0xff3fa0, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.1, transmission: 0.35, thickness: 0.4, transparent: true, opacity: 0.88 });
+    const coreM = K.glow(0xffd0ec, 3.2), collarM = K.std({ color: 0x9aa0b0, metalness: 0.95, roughness: 0.25 }), goldM = K.std({ color: 0xd8b040, metalness: 1, roughness: 0.3 });
+    const shard = (x, z, need) => {
+      // cradle: a squat server block with vents and two arms that hold the shard
+      const base = K.std({ color: 0x24262e, metalness: 0.6, roughness: 0.45 });
+      K.box(0.9, 0.55, 0.9, base, x, 0.275, z); K.box(0.92, 0.04, 0.92, K.std({ color: 0x1c1c24, metalness: 0.7, roughness: 0.35 }), x, 0.56, z); const rim = K.glow(0xff4fa8, 1.6); for (const q of [-1, 1]) { K.box(0.94, 0.03, 0.03, rim, x, 0.585, z + q * 0.45); K.box(0.03, 0.03, 0.94, rim, x + q * 0.45, 0.585, z); }
+      for (const s of [-1, 1]) { K.box(0.08, 0.7, 0.14, collarM, x + s * 0.34, 0.9, z); K.box(0.2, 0.06, 0.14, collarM, x + s * 0.27, 1.22, z); }
+      for (let i = 0; i < 3; i++) K.box(0.6, 0.03, 0.02, K.std({ color: 0x0c0c10 }), x, 0.15 + i * 0.1, z + 0.46);
+      K.solid(x, z, 0.9, 0.9);
+      const s = new THREE.Group(); s.position.set(x, 1.15, z); g.add(s);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.32, 6), shardM); top.position.y = 0.26; s.add(top);
+      const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.2, 6), shardM); s.add(mid);
+      const bot = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.22, 6), shardM); bot.rotation.x = Math.PI; bot.position.y = -0.21; s.add(bot);
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), coreM); core.scale.y = 2.2; s.add(core);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 6), collarM); s.add(collar);
+      for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.012), goldM); const a = i / 6 * Math.PI * 2 + Math.PI / 6; p.position.set(Math.sin(a) * 0.17, -0.07, Math.cos(a) * 0.17); p.rotation.y = a; s.add(p); }
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 5, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4fa8, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.set(x, 3.6, z); g.add(beam);
+      K.anims.push((t, dt) => { s.rotation.y += dt * 1.2; s.position.y = 1.15 + Math.sin(t * 2.2 + x) * 0.06; core.material.emissiveIntensity = 2.6 + Math.sin(t * 5 + z) * 0.8; });
+      return { x, z, m: s, beam, need, got: false };
+    };
+    M.shards = [shard(-11.5, 7.2, null), shard(12.4, -8.4, 'red'), shard(11.6, 7.6, 'blue')];
+    // set dressing: crates in the tunnel and rooms, pipes along the tunnel, green work lights
+    for (const [x, z] of [[-2.6, 0.9], [6.8, -0.8], [-12.6, -0.6], [13.4, 0.8], [-7, 8.6], [8, 8.4], [9.6, -6]]) crate(K, x, z, 1.0, 0x4a5a50);
+    const pipe = K.std({ color: 0x4a5a50, roughness: 0.4, metalness: 0.7 });
+    for (const y of [1.7, 2.05]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9.5, 10), pipe); p.rotation.z = Math.PI / 2; p.position.set(0, y, -1.95); g.add(p); }
+    for (const [x, z, c] of [[-14.6, -10.3, 0x60ff70], [-14.6, 9.6, 0x60ff70], [0, 9.8, 0xffb060], [14.6, -10.3, 0xff3050], [14.6, 9.6, 0x3fa8ff], [0, 0, 0x60ff70]]) K.lamp(x, z, c, 2.2, 8);
   },
   escort(K, M, g) {
     // alley start, through the gap in the alley wall, across Helix Square, through the dock gate to the drop
@@ -375,7 +461,7 @@ export function makeMission(def, tier) {
   M.build = (K, g) => BUILD[def.type](K, M, g);
   M.hackNeed = 22 + tier * 6; M.hold = 60 + tier * 15; M.hack = 0;
   M.tick = (dt, api) => {
-    M.time += dt; const p = api.p;
+    M.time += dt; const p = api.p; M.lastP = p;
     if (M.type === 'hack') {
       const on = Math.hypot(p.x - M.terminal.x, p.z - M.terminal.z) < M.terminal.r;
       if (on) M.hack += dt; M.terminal.draw(Math.min(1, M.hack / M.hackNeed), on);
@@ -405,7 +491,20 @@ export function makeMission(def, tier) {
       }
     }
     if (M.type === 'heist') {
-      for (const s of M.shards) if (!s.got && Math.hypot(p.x - s.x, p.z - s.z) < 1.0) { s.got = true; s.m.visible = false; s.beam.visible = false; api.sfx('loot'); api.banner('Shard secured', `${M.shards.filter(x => x.got).length} of 3`); }
+      const D = M.doors, C = M.cards;
+      if (!M.doorsUp) { M.doorsUp = true; for (const k in D) D[k].box = api.addBox(D[k].x, D[k].z, 2.6, 0.5); }
+      for (const k in C) { const c = C[k]; if (!c.got && Math.hypot(p.x - c.x, p.z - c.z) < 1.1) { c.got = true; c.c.visible = false; c.ring.visible = false; api.sfx('loot'); api.banner(k === 'red' ? 'Red keycard' : 'Blue keycard', k === 'red' ? 'It opens the red door to Vault A' : 'It opens the blue door to Vault B'); } }
+      for (const k in D) { const d = D[k], near = Math.hypot(p.x - d.x, p.z - d.z) < 2.4;
+        if (!d.open && near) {
+          if (C[k].got) { d.open = true; api.removeBox(d.box); d.box = null; api.sfx('loot'); api.banner(k === 'red' ? 'Vault A open' : 'Vault B open', 'Grab the shard inside'); }
+          else if (!(M.lockNag > 0)) { M.lockNag = 4; api.sfx('deny'); api.banner('Door locked', k === 'red' ? 'Find the red keycard: try the pump room south of the tunnel' : 'Find the blue keycard: it is somewhere in Vault A'); }
+        }
+        if (d.open && d.k < 1) { d.k = Math.min(1, d.k + dt * 1.6); const e = 1 - (1 - d.k) ** 3; d.grp.position.y = -e * (2.4 + 0.1); d.strip.material.emissiveIntensity = 2.2 * (1 - e); d.led.material.color.set(0x8cff3a); d.led.material.emissive.set(0x8cff3a); } }
+      M.lockNag = Math.max(0, (M.lockNag || 0) - dt);
+      for (const s of M.shards) if (!s.got && Math.hypot(p.x - s.x, p.z - s.z) < 1.25) { s.got = true; s.m.visible = false; s.beam.visible = false; api.sfx('loot'); const n = M.shards.filter(x => x.got).length; api.banner('Shard secured', n < 3 ? `${n} of 3` : 'All 3: get back to the extract pad'); }
+      // walls between the camera and her fade out so she never vanishes behind them
+      for (const w of M.walls) { const hide = p.x > w.x0 - 0.6 && p.x < w.x1 + 0.6 && w.z > p.z - 0.2 && w.z - p.z < 3.6; const t = hide ? 0.22 : 1; w.op += (t - w.op) * Math.min(1, dt * 8);
+        for (const m of w.mats) { m.userData.tr0 ??= m.transparent; m.transparent = m.userData.tr0 || w.op < 0.99; m.opacity = w.op; m.depthWrite = !m.userData.tr0 && w.op > 0.6; } }
       if (M.shards.every(s => s.got) && api.nearHome(p.x, p.z)) return 'win';
     }
     if (M.type === 'escort') {
@@ -416,7 +515,11 @@ export function makeMission(def, tier) {
       const frac = C.hp / C.max, low = frac < 0.35;
       if (low) { C.beepT = (C.beepT || 0) - dt; if (C.beepT <= 0) { C.beepT = 0.9; api.sfx('beep'); } }
       // security gate: shuts as the bot reaches the dock fence; she opens it from the panel
-      if (G.state === 'open' && !G.done && C.u >= M.ptU[6] - 0.04) { G.state = 'locked'; G.box = api.addBox(6.5, -0.4, 0.5, 5.6); api.banner('Security gate locked', 'Stand at the gate panel to hack it open'); api.sfx('bossRoar'); }
+      if (G.state === 'open' && !G.done && C.u >= M.ptU[6] - 0.04) { G.state = 'locked'; G.box = api.addBox(6.5, -0.4, 0.5, 5.6); api.banner('Security gate locked', 'Stand at the gate panel to hack it open. The courier is shielded until the gate opens'); api.sfx('bossRoar'); }
+      // while the gate is locked and she hacks it, the courier sits safe inside a shield bubble
+      C.shield = G.state === 'locked';
+      if (!C.bubble) { C.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.05, 28, 18), new THREE.MeshBasicMaterial({ color: 0x7fe8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); C.bubble.position.y = 0.55; C.bubble.visible = false; C.mesh.add(C.bubble); C.shK = 0; }
+      C.shK += ((C.shield ? 1 : 0) - C.shK) * Math.min(1, dt * 5); C.bubble.visible = C.shK > 0.02; C.bubble.material.opacity = C.shK * (0.2 + Math.sin(M.time * 5) * 0.06); C.bubble.rotation.y += dt * 0.6;
       if (G.state === 'locked') { const on = Math.hypot(p.x - M.panel.x, p.z - M.panel.z) < M.panel.r; if (on) G.hack += dt; M.panel.draw(Math.min(1, G.hack / G.need), 'locked');
         if (G.hack >= G.need) { G.state = 'opening'; G.done = true; api.removeBox(G.box); G.box = null; M.panel.draw(1, 'open'); api.sfx('loot'); api.banner('Gate open', 'Get the courier through'); } }
       G.y += ((G.state === 'locked' ? 0 : -2.8) - G.y) * Math.min(1, dt * 4); G.g.position.y = G.y;
@@ -453,17 +556,41 @@ export function makeMission(def, tier) {
       // tether from her to the bot: cyan, or pulsing red while it's under attack
       { const tx = C.x - p.x, tz = C.z - p.z, L = Math.max(0.01, Math.hypot(tx, tz)); M.tether.position.set((C.x + p.x) / 2, 0.06, (C.z + p.z) / 2); M.tether.scale.x = L; M.tether.rotation.z = -Math.atan2(tz, tx);
         M.tether.material.color.set(C.hitT > 0 ? 0xff3050 : 0x3fe6f0); M.tether.material.opacity = C.hitT > 0 ? 0.45 + 0.4 * Math.abs(Math.sin(M.time * 14)) : 0.3; }
-      api.bar(frac, C.hitT > 0 ? 'COURIER BOT · UNDER ATTACK' : M.unload != null ? 'COURIER BOT · UNLOADING' : 'COURIER BOT');
+      api.bar(frac, C.shield ? 'COURIER BOT · SHIELDED' : C.hitT > 0 ? 'COURIER BOT · UNDER ATTACK' : M.unload != null ? 'COURIER BOT · UNLOADING' : 'COURIER BOT');
     }
     return 'run';
+  };
+  // the heist's next step: a shard you can reach, else the keycard or door that opens the way, else the extract pad
+  M.heistNext = (p, home = { x: -9, z: -10.2 }) => {
+    const d2 = o => Math.hypot(o.x - p.x, o.z - p.z), open = k => !k || M.doors[k].open;
+    const free = M.shards.filter(s => !s.got && open(s.need)).sort((a, b) => d2(a) - d2(b))[0];
+    if (free) return { x: free.x, z: free.z, label: 'Data shard', hint: 'grab the data shard' };
+    for (const k of ['red', 'blue']) { if (!M.shards.some(s => !s.got && s.need === k)) continue;
+      const c = M.cards[k], d = M.doors[k], nm = k === 'red' ? 'red' : 'blue';
+      if (!c.got) return { x: c.x, z: c.z, label: `${nm[0].toUpperCase() + nm.slice(1)} keycard`, hint: `find the ${nm} keycard` };
+      return { x: d.x, z: d.z, label: `${nm[0].toUpperCase() + nm.slice(1)} door`, hint: `open the ${nm} door` }; }
+    return { x: home.x, z: home.z, label: 'Extract', hint: 'back to the extract pad' };
+  };
+  // where to go next: a waypoint for the on-screen marker. home is the exit pad, foes are the live enemies
+  M.waypoint = (p, home, foes) => {
+    const near = list => list.reduce((b, o) => !b || Math.hypot(o.x - p.x, o.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? o : b, null);
+    if (M.type === 'hack') return { x: M.terminal.x, z: M.terminal.z, label: 'Terminal' };
+    if (M.type === 'defend') return { x: M.core.x, z: M.core.z, label: 'Data core' };
+    if (M.type === 'hunt') { const t = foes.find(f => f.target); return t ? { x: t.x, z: t.z, label: 'Commander' } : { x: M.lair.x, z: M.lair.z, label: 'Bunker' }; }
+    if (M.type === 'heist') { const n = M.heistNext(p, home); return { x: n.x, z: n.z, label: n.label }; }
+    if (M.type === 'escort') { if (M.gate?.state === 'locked') return { x: M.panel.x, z: M.panel.z, label: 'Gate panel' }; return { x: M.core.x, z: M.core.z, label: M.unload != null ? 'Hold the drop' : 'Courier' }; }
+    if (M.type === 'tower') { if (M.key?.ready && !M.key.got) return { x: M.key.x, z: M.key.z, label: 'Net key' }; if (M.cleared && M.stairs) return { x: M.stairs.x, z: M.stairs.z, label: 'Stairs' }; return null; }
+    if (M.type === 'relay') { const R = M.relays.find(r => !r.done); return R ? { x: R.x, z: R.z, label: 'Relay dish' } : null; }
+    if (M.type === 'breach') { if (M.alarm != null) return { x: home.x, z: home.z, label: 'Exit' }; const c = near(M.cores.filter(x => !x.dead)); return c ? { x: c.x, z: c.z, label: 'Server core' } : null; }
+    return null;
   };
   M.status = () => {
     if (M.type === 'hack') return `Hack ${Math.floor(Math.min(1, M.hack / M.hackNeed) * 100)}%: stay inside the ring`;
     if (M.type === 'defend') return `Hold for ${Math.max(0, Math.ceil(M.hold - M.time))}s more · core ${Math.max(0, Math.round(M.core.hp / M.core.max * 100))}%`;
     if (M.type === 'hunt') return 'Kill the commander in the bunker';
-    if (M.type === 'heist') { const n = M.shards.filter(s => s.got).length; return n < 3 ? `Shards ${n} of 3` : 'Back to the extract pad'; }
+    if (M.type === 'heist') { const n = M.shards.filter(s => s.got).length; return n < 3 ? `Shards ${n} of 3: ${M.heistNext(M.lastP || { x: -9, z: -8 }).hint}` : 'Back to the extract pad'; }
     if (M.type === 'escort') { const h = Math.max(0, Math.round(M.core.hp / M.core.max * 100));
-      if (M.gate.state === 'locked') return `Gate locked: hack the panel ${Math.floor(Math.min(1, M.gate.hack / M.gate.need) * 100)}% · courier ${h}%`;
+      if (M.gate.state === 'locked') return `Gate locked: hack the panel ${Math.floor(Math.min(1, M.gate.hack / M.gate.need) * 100)}% · courier shielded`;
       if (M.unload != null) return `Unloading ${Math.floor(Math.min(1, M.unload / M.unloadNeed) * 100)}% · hold the drop · courier ${h}%`;
       return `Courier ${h}% · keep enemies off it`; }
     if (M.type === 'tower') { const F = TOWER_FLOORS[(M.floor || 1) - 1]; return M.key?.ready ? 'Grab the net key' : M.cleared ? 'Floor clear: take the stairs up' : `Floor ${M.floor || 1} of 5 · ${F.name}`; }

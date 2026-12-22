@@ -91,7 +91,7 @@ const touchDevice = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in
 let touch = touchDevice; // true while the mobile layout is on: the setting can force it on or off
 
 // ---------- save ----------
-const DEF = () => ({ endless: { best: 0, runs: 0 }, board: [], cdone: 0, ctypes: {}, scrap: 0, stims: 0, guild: { invited: false, done: [], member: false, ops: [], opsDone: 0, zeroDay: 0 }, rewards: [], secrets: [], melee: [], meleeSel: null, wield: null, mods: {}, fac: {}, talked: {}, emp: { cd: 0, stun: 0, dmg: 0 }, ach: [], st: { boss: 0, scrap: 0, emp: 0, stims: 0, sold: 0, kills: 0, time: 0, deaths: 0, trips: 0 }, lastBoss: null, chips: 0, xp: 0, inf: 0, guns: ['stinger'], gun: 'stinger', outfits: ['street'], outfit: 'street', perks: [], quests: {}, wave: 1, best: 0, up: { dmg: 0, rate: 0, multi: 0, hp: 0, speed: 0, magnet: 0 }, look: { top: 'jacket', bottom: 'skirt', colour: 'midnight', hair: 'black' }, dyes: [], buff: null, hp: 100, met: false });
+const DEF = () => ({ tut: { stage: 'arcade', contracts: false, market: false, seen: [] }, endless: { best: 0, runs: 0, hist: [] }, board: [], cdone: 0, ctypes: {}, scrap: 0, stims: 0, guild: { invited: false, done: [], member: false, ops: [], opsDone: 0, zeroDay: 0 }, rewards: [], secrets: [], melee: [], meleeSel: null, wield: null, mods: {}, fac: {}, talked: {}, emp: { cd: 0, stun: 0, dmg: 0 }, ach: [], st: { boss: 0, scrap: 0, emp: 0, stims: 0, sold: 0, kills: 0, time: 0, deaths: 0, trips: 0 }, lastBoss: null, chips: 0, xp: 0, inf: 0, guns: ['stinger'], gun: 'stinger', outfits: ['street'], outfit: 'street', perks: [], quests: {}, wave: 1, best: 0, up: { dmg: 0, rate: 0, multi: 0, hp: 0, speed: 0, magnet: 0 }, look: { top: 'jacket', bottom: 'skirt', colour: 'midnight', hair: 'black' }, dyes: [], buff: null, hp: 100, met: false });
 function merge(d) {
   const s = DEF();
   if (d && typeof d === 'object') {
@@ -114,7 +114,10 @@ function merge(d) {
     if (Array.isArray(d.dyes)) s.dyes = d.dyes.filter(k => /^[ch]:[a-z]+$/.test(k) && (COLOURWAYS.some(c => 'c:' + c.id === k) || HAIRS.some(h => 'h:' + h.id === k)));
     if (Array.isArray(d.rewards)) s.rewards = d.rewards.filter(k => SETS.some(t => t.id === k && !t.secret));
     if (Array.isArray(d.secrets)) s.secrets = d.secrets.filter(k => k === 'egg');
-    if (d.endless && typeof d.endless === 'object') s.endless = { best: Math.max(0, Math.min(9999, d.endless.best | 0)), runs: Math.max(0, d.endless.runs | 0) };
+    // the first-night tutorial: a save from before it existed counts as done, with contracts open
+    if (d.tut && typeof d.tut === 'object') s.tut = { stage: ['arcade', 'pick', 'fight', 'done'].includes(d.tut.stage) ? d.tut.stage : 'done', contracts: !!d.tut.contracts, market: !!d.tut.market, seen: Array.isArray(d.tut.seen) ? d.tut.seen.filter(k => typeof k === 'string').slice(0, 30) : [] };
+    else s.tut = { stage: 'done', contracts: true, market: true, seen: STATIONS.map(x => x.id) };
+    if (d.endless && typeof d.endless === 'object') s.endless = { best: Math.max(0, Math.min(9999, d.endless.best | 0)), runs: Math.max(0, d.endless.runs | 0), hist: (Array.isArray(d.endless.hist) ? d.endless.hist : []).filter(h => h && typeof h === 'object').slice(0, 5).map(h => ({ w: Math.max(0, Math.min(9999, h.w | 0)), k: Math.max(0, Math.min(1e6, h.k | 0)), t: Math.max(0, Math.min(1e6, h.t | 0)), d: Math.max(0, +h.d || 0) })) };
     if (d.look) {
       if (['skirt', 'pants'].includes(d.look.style)) s.look.bottom = d.look.style; // saves from before the v8 model
       if (TOPS.some(t => t.id === d.look.top)) s.look.top = d.look.top;
@@ -683,8 +686,8 @@ const streetCtx = {
     saveNow(); hud();
   },
   onHit(x, z, dmg) { const now = performance.now(); if (now - hitNumT < 70) return; hitNumT = now; popText(String(Math.max(1, Math.round(dmg * 10) / 10)), x, z, 'hit'); },
-  onKill(kind) { save.st.kills++; gainRage(); questTick('kill', kind); if (has('leech')) { pl.hp = Math.min(stats().maxHp, pl.hp + 2); } },
-  onParry(x, z) { audio.sfx('parry'); popText('Parried!', x, z, 'big'); questTick('parry'); shakeAmt = Math.max(shakeAmt, 0.15); },
+  onKill(kind) { save.st.kills++; if (endlessRun) endlessRun.kills++; gainRage(); questTick('kill', kind); if (has('leech')) { pl.hp = Math.min(stats().maxHp, pl.hp + 2); } },
+  onParry(x, z) { if (parryWin) { parryWin = false; parryCd = 0.7; } audio.sfx('parry'); popText('Parried!', x, z, 'big'); questTick('parry'); shakeAmt = Math.max(shakeAmt, 0.15); },
   onMission(win, M) {
     const c = contract, G = c ? giverOf(c) : GIVERS[0];
     setTimeout(() => {
@@ -717,8 +720,11 @@ const streetCtx = {
       cutscene('mission', 1, () => { if (r) streetCtx.loot(r); banner('Contract complete', `+${pay.chips} chips · +${pay.scrap} scrap · +${pay.inf} influence${r ? ' · ' + r.name : ''}`); setTimeout(() => mode === 'street' && startWarp('home'), 1600); }, { full: G.name, id: 'mission', giver: G, mission: M });
     }, 900);
   },
-  onWaveStart(n) { waveHit = false; if (n % 5) audio.music(street.theme() || 'combat', n); },
+  onWaveStart(n) { waveHit = false; if (n % 5) audio.music(street.theme() || 'combat', n);
+    if (endlessRun) { const tip = ENDLESS_TIPS[n] || (n % 10 === 0 ? ['Wave ' + n, 'The swarm keeps getting faster. Keep moving'] : n % 5 === 0 ? ['Elite pack', 'Glowing elite drones lead this wave'] : null); if (tip) setTimeout(() => banner(...tip), 300); } },
   onWaveClear(n) { tripWaves++; questTick('streak', null, tripWaves); if (!waveHit) questTick('flawless'); showClearBox(n); },
+  onTutorialDone() { if (save.tut.stage !== 'fight') return; save.tut.stage = 'done'; save.chips += 100; streetCtx.addXp(200, pl.x, pl.z); saveNow(); hud();
+    setTimeout(() => banner('Tutorial complete', '+200 XP · +100 chips'), 600); },
   onEndlessWave(n) { if (!endlessRun) return; endlessRun.waves = n; if (n > save.endless.best) { const first = save.endless.best === endlessRun.best0; save.endless.best = n; if (first) setTimeout(() => banner('New best!', `${n} waves survived`), 1400); } saveNow(); },
 };
 const street = createStreet(streetCtx);
@@ -729,7 +735,7 @@ street.scene.environment = neonEnv; street.scene.environmentIntensity = 0.6;
 let P = null;
 const pl = { x: 0.3, z: 0.2, face: Math.PI, vx: 0, vz: 0, hp: 100, inv: 0, dashT: 0, dashCd: 0, dx: 0, dz: 0, fireCd: 0, kbx: 0, kbz: 0, bleed: 0, stun: 0, stunImm: 0 };
 let mode = 'title'; // title | hub | market | bar | street | dead
-let paused = false, windUsed = false, parryT = 0, parryCd = 0, sweepT = 0, sweepW = null; // sweep: a heavy swing parries everything in its arc while it lasts
+let paused = false, windUsed = false, parryT = 0, parryCd = 0, parryWin = false, sweepT = 0, sweepW = null; // sweep: a heavy swing parries everything in its arc while it lasts
 let menuOpen = null, talk = null, tripChips = 0, fading = false;
 
 // ---------- loading ----------
@@ -803,6 +809,7 @@ addEventListener('keydown', e => {
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) || (k === 'tab' && !paused && !menuOpen && mode !== 'title')) e.preventDefault();
+  if (!$('runover').classList.contains('hidden')) { if (k === 'escape' || k === 'enter' || k === ' ') { e.preventDefault(); $('runover').classList.add('hidden'); } return; }
   if (!$('confirm').classList.contains('hidden')) { if (k === 'escape') closeConfirm(); return; }
   if (paused || pmOpen) { if (k === 'escape' || (k === key('menu') && mode !== 'title')) setPause(false); return; }
   if (mode === 'title') { if (k === 'enter' && !$('start').disabled && document.activeElement?.tagName !== 'BUTTON') startGame(); return; }
@@ -875,8 +882,8 @@ function hud() {
   $('lvl').textContent = `Lv ${L.lv}`; $('tier').textContent = L.tier.name;
   $('xpfill').style.width = (L.into / L.need * 100) + '%';
   $('inf').textContent = save.inf;
-  const badges = PERKS.filter(k => has(k.id)).map(k => `<span class="perk${k.rare ? ' rare' : ''}${tripPerks.includes(k.id) ? ' unsecured' : ''}" title="${esc(k.desc)}"><svg viewBox="0 0 16 16">${PERK_ICON[k.id] || ''}</svg>${esc(k.short)}${tripPerks.includes(k.id) ? ' · unsecured' : ''}${k.id === 'wind' && windUsed && mode === 'street' ? ' (used)' : ''}</span>`);
-  if (save.buff) { const f = FOODS.find(x => x.id === save.buff); badges.push(`<span class="perk food" title="${esc(f.desc)}"><svg viewBox="0 0 16 16">${PERK_ICON.food}</svg>${esc(f.name)}</span>`); }
+  const badges = PERKS.filter(k => has(k.id)).map(k => `<span class="perk${k.rare ? ' rare' : ''}${tripPerks.includes(k.id) ? ' unsecured' : ''}" data-tip="${esc(k.desc)}"><svg viewBox="0 0 16 16">${PERK_ICON[k.id] || ''}</svg>${esc(k.short)}${tripPerks.includes(k.id) ? ' · unsecured' : ''}${k.id === 'wind' && windUsed && mode === 'street' ? ' (used)' : ''}</span>`);
+  if (save.buff) { const f = FOODS.find(x => x.id === save.buff); badges.push(`<span class="perk food" data-tip="${esc(f.desc)}"><svg viewBox="0 0 16 16">${PERK_ICON.food}</svg>${esc(f.name)}</span>`); }
   $('perks').innerHTML = badges.join(''); $('perks').classList.toggle('hidden', !badges.length);
   const G = GUNS.find(g => g.id === save.gun) || GUNS[0];
   $('gunchip').classList.toggle('hidden', mode !== 'street'); $('gunname').textContent = save.wield ? meleeOf(save.wield).name : G.name;
@@ -1260,7 +1267,9 @@ function closeMenu() { menuOpen = null; $('menu').classList.add('hidden'); cvs.f
 function renderMenu() {
   const m = menuOpen, body = $('mbody');
   $('mchips').textContent = `${save.chips} chips · ${save.scrap} scrap`;
-  const tabs = (list, cur) => `<div class="tabs" role="tablist">${list.map(([id, label]) => `<button role="tab" aria-selected="${id === cur}" class="${id === cur ? 'on' : ''}" data-tab="${id}">${esc(label)}</button>`).join('')}</div>`;
+  const tabs = (list, cur) => `<div class="tabs" role="tablist">${list.map(([id, label]) => { const lock = id === 'jobs' && !save.tut.contracts;
+    return `<button role="tab" aria-selected="${id === cur}" class="${id === cur ? 'on' : ''}${lock ? ' locked' : ''}" data-tab="${id}"${lock ? ` aria-disabled="true" data-tip="${esc(contractsTip())}"` : ''}>${lock ? '🔒 ' : ''}${esc(label)}</button>`; }).join('')}</div>`;
+  if (m === 'desk' && menuTab === 'jobs' && !save.tut.contracts) menuTab = 'up';
   if (m === 'desk' && menuTab === 'ach') {
     $('mtitle').textContent = 'Achievements';
     const got = ACH.filter(a => save.ach.includes(a.id)).length;
@@ -1289,10 +1298,11 @@ function renderMenu() {
     const sec = (title, inner) => `<h4>${esc(title)}</h4>${inner}`;
     body.innerHTML = `<div class="invtop"><div><b>${save.chips}</b><span>chips</span></div><div><b>${save.scrap}</b><span>scrap</span></div><div><b>${save.stims || 0}/${STIM_MAX}</b><span>stim kits</span></div><div><b>${save.inf}</b><span>influence</span></div><div><b>Lv ${L.lv}</b><span>${esc(L.tier.name)}</span></div><div><b>${save.ach.length}/${ACH.length}</b><span>achievements</span></div></div>` +
       sec('Guns', `<div class="invgrid">${owned.map(g => { const md = save.mods[g.id] || { dmg: 0, rate: 0 }; return `<div class="invcard ${g.id === save.gun ? 'on' : ''} ${g.rare ? 'rare' : ''}"><img src="${gunPic(g.id)}" alt=""><b>${esc(g.name)}</b><span>${g.id === save.gun ? 'Equipped · ' : ''}Mods: damage ${md.dmg}, fire rate ${md.rate}</span></div>`; }).join('')}</div>`) +
-      sec('Perks', save.perks.length ? `<div class="invlist">${PERKS.filter(k => has(k.id)).map(k => `<div class="${k.rare ? 'rare' : ''} ${tripPerks.includes(k.id) ? 'unsec' : ''}"><svg viewBox="0 0 16 16" aria-hidden="true">${PERK_ICON[k.id] || ''}</svg><b>${esc(k.name)}</b>${tripPerks.includes(k.id) ? '<em>Unsecured: get home alive to keep it</em>' : ''}${k.id === 'emp' ? `<em>Upgrade levels: recharge ${save.emp.cd}, stun ${save.emp.stun}, damage ${save.emp.dmg}</em>` : ''}</div>`).join('')}</div>` : '<p class="note">No perks yet. The Perk-O-Mat on the night market sells them.</p>') +
+      sec('Perks', save.perks.length ? `<div class="invlist">${PERKS.filter(k => has(k.id)).map(k => `<div class="perkrow ${k.rare ? 'rare' : ''} ${tripPerks.includes(k.id) ? 'unsec' : ''}" data-tip="${esc(k.desc)}"><svg viewBox="0 0 16 16" aria-hidden="true">${PERK_ICON[k.id] || ''}</svg><b>${esc(k.name)}</b>${tripPerks.includes(k.id) ? '<em>Unsecured: get home alive to keep it</em>' : ''}${k.id === 'emp' ? `<em>Upgrade levels: recharge ${save.emp.cd}, stun ${save.emp.stun}, damage ${save.emp.dmg}</em>` : ''}</div>`).join('')}</div>` : '<p class="note">No perks yet. The Perk-O-Mat on the night market sells them.</p>') +
       sec('Outfits', `<div class="invlist">${OUTFITS.filter(o => save.outfits.includes(o.id)).map(o => `<div class="${o.id === save.outfit ? 'on' : ''}"><b>${esc(o.name)}</b>${o.id === save.outfit ? '<em>Wearing</em>' : ''}</div>`).join('')}</div>`) +
       sec('Snack', `<p class="note">${save.buff ? esc(FOODS.find(f => f.id === save.buff).name) + ': ' + esc(FOODS.find(f => f.id === save.buff).desc) : 'Nothing eaten. Snacks are in the nightstand at home.'}</p>`) +
-      sec('Factions', FACTIONS.map(f => { const st = facState(f.id), r = facRank(f.id); return `<p class="note"><b style="color:${f.color}">${esc(f.name)}</b>: ${st.joined ? `${esc(f.ranks[r].name)}, ${st.rep} reputation` : 'not a member'}</p>`; }).join('')) +
+      sec('Factions', FACTIONS.map(f => { const st = facState(f.id), r = facRank(f.id); return `<p class="note"><b style="color:${f.color}">${esc(f.name)}</b>: ${st.joined ? `${esc(f.ranks[r].name)}, ${st.rep} reputation` : 'not a member'}</p>`; }).join('')
+        + `<p class="note"><b style="color:#3fe6f0">Net Guild</b>: ${save.guild.member ? `member, ${save.guild.opsDone} op${save.guild.opsDone === 1 ? '' : 's'} finished${save.guild.zeroDay ? `, ${save.guild.zeroDay} Zero Day` : ''}` : save.guild.invited ? `not a member yet, entry jobs ${save.guild.done.length} of 3 done` : 'not a member'}</p>`) +
       `<p class="note">Tab or Esc closes this.${mode === 'street' ? ' The fight is paused while it is open.' : ''}</p>`;
   } else if (m === 'ferro') {
     const f = FACTIONS.find(x => x.id === 'rust'), pr = scrapPrice();
@@ -1393,11 +1403,12 @@ function renderMenu() {
     $('mtitle').textContent = 'NIGHT RAID';
     const stars = d => `<span class="diff d${d}" aria-label="Difficulty ${d} of 5">${'◆'.repeat(d)}<i>${'◆'.repeat(5 - d)}</i></span>`;
     const DN = ['', 'Easy', 'Normal', 'Tough', 'Hard', 'Brutal'];
+    const tutPick = save.tut.stage === 'pick'; if (tutPick) arcadeSel = 0;
     const sel = STAGES[arcadeSel] || null;
     body.innerHTML = `<div class="arc"><div class="arcscan"></div><p class="arcins">SELECT STAGE · INSERT COIN</p>
-      <div class="arcgrid">${STAGES.map((t, i) => `<button class="arcst ${i === arcadeSel ? 'on' : ''} th-${t.theme}" data-stage="${i}"><span class="arcn">${i + 1}</span><b>${esc(t.name)}</b>${stars(t.diff)}<small>${DN[t.diff]}</small></button>`).join('')}
-        <button class="arcst ${arcadeSel === -1 ? 'on' : ''} th-random" data-stage="-1"><span class="arcn">?</span><b>Random stage</b><span class="diff">???</span><small>Any map</small></button>
-        <button class="arcst endless ${arcadeSel === -2 ? 'on' : ''} th-endless" data-stage="-2"><span class="arcn">∞</span><b>Endless Swarm</b><span class="diff">BEST ${save.endless?.best || 0}</span><small>Score attack</small></button></div>
+      ${tutPick ? '<p class="tutnote">First night: pick <b>Neon Downtown</b> and press PLAY.</p>' : ''}<div class="arcgrid">${STAGES.map((t, i) => `<button class="arcst ${i === arcadeSel ? 'on' : ''} th-${t.theme}${tutPick ? (i === 0 ? ' tuthl' : ' tutlock') : ''}" data-stage="${i}"${tutPick && i ? ' disabled' : ''}><span class="arcn">${i + 1}</span><b>${esc(t.name)}</b>${stars(t.diff)}<small>${DN[t.diff]}</small></button>`).join('')}
+        <button class="arcst ${arcadeSel === -1 ? 'on' : ''} th-random${tutPick ? ' tutlock' : ''}" data-stage="-1"${tutPick ? ' disabled' : ''}><span class="arcn">?</span><b>Random stage</b><span class="diff">???</span><small>Any map</small></button>
+        <button class="arcst endless ${arcadeSel === -2 ? 'on' : ''} th-endless${tutPick ? ' tutlock' : ''}" data-stage="-2"${tutPick ? ' disabled' : ''}><span class="arcn">∞</span><b>Endless Swarm</b><span class="diff">BEST ${save.endless?.best || 0}</span><small>Score attack</small></button></div>
       <div class="arcinfo">${sel ? `<h4>${esc(sel.name)} ${stars(sel.diff)}</h4><p>${esc(sel.blurb)}</p>
         <p class="arcu"><b>Only here:</b> ${esc(sel.enemy)}</p>
         <p class="arcm">Enemies start at level ${arcadeLevel(save.wave, sel.diff)} on wave ${save.wave} (you're level ${levelInfo(save.xp).lv}) · chips and XP ×${(0.8 + 0.2 * sel.diff).toFixed(1)}</p>`
@@ -1423,7 +1434,7 @@ $('mbody').addEventListener('click', e => {
   if (b.dataset.up) { const u = UPGRADES.find(x => x.id === b.dataset.up), c = cost(u); if (save.chips >= c && tierNeed(u) <= levelInfo(save.xp).ti) { save.chips -= c; save.up[u.id]++; if (u.id === 'hp') pl.hp += 20; } }
   if (b.dataset.food) { const f = FOODS.find(x => x.id === b.dataset.food); if (save.chips >= price(f.cost)) { save.chips -= price(f.cost); save.buff = f.id; } }
   if (b.dataset.stage !== undefined) { arcadeSel = +b.dataset.stage; audio.sfx('open'); }
-  if (b.dataset.arcgo) { const t = STAGES[arcadeSel]; closeMenu(); goOut(arcadeSel === -2 ? { endless: true } : t ? { theme: t.theme } : null); return; }
+  if (b.dataset.arcgo) { const t = STAGES[arcadeSel]; closeMenu(); goOut(save.tut.stage === 'pick' ? { theme: 'downtown', tutorial: true } : arcadeSel === -2 ? { endless: true } : t ? { theme: t.theme } : null); return; }
   if (b.dataset.look && b.dataset.look.startsWith('set:')) { const id = b.dataset.look.split(':')[1]; if (hasReward(id)) { save.look.top = 'set:' + id; applyLook(); audio.sfx('buy'); } }
   else if (b.dataset.look) { const [t, bt] = b.dataset.look.split(':'); save.look.top = t; save.look.bottom = bt; applyLook(); audio.sfx('buy'); }
   if (b.dataset.melee) { const w = meleeOf(b.dataset.melee); if (!w) return;
@@ -1440,6 +1451,7 @@ $('mbody').addEventListener('click', e => {
   if (b.dataset.opnew) { save.guild.ops = opBoard(levelInfo(save.xp).lv); saveNow(); audio.sfx('click'); renderMenu(); return; }
   if (b.dataset.guild) { const t = b.dataset.guild, i = GUILD_JOBS.indexOf(t); if (i >= 0 && !save.guild.done.includes(t) && GUILD_JOBS.slice(0, i).every(j => save.guild.done.includes(j))) { closeMenu(); contract = { type: t, giver: 'dex', tier: Math.max(2, tierCap()), guild: true, id: 'guild-' + t }; goOut(); } return; }
   if (b.dataset.contract) { const c = save.board[+b.dataset.contract]; if (c) { closeMenu(); contract = c; goOut(); } return; }
+  if (b.dataset.tab && b.classList.contains('locked')) { b.classList.remove('tipshow'); void b.offsetWidth; b.classList.add('tipshow'); audio.sfx('deny'); return; } // contracts stay shut until she's met Dex or Juno
   if (b.dataset.tab) { menuTab = b.dataset.tab; audio.sfx('click'); renderMenu(); return; }
   if (b.dataset.sell) { const n = b.dataset.sell === 'all' ? save.scrap : Math.min(save.scrap, +b.dataset.sell); if (n > 0) { const before = save.st.sold; save.scrap -= n; save.chips += n * scrapPrice(); save.st.sold += n; addRep('rust', Math.floor(save.st.sold / 5) - Math.floor(before / 5)); audio.sfx('sell'); saveNow(); renderMenu(); hud(); } return; }
   if (b.dataset.mod) { const [gid, k] = b.dataset.mod.split(':'), md = save.mods[gid] || (save.mods[gid] = { dmg: 0, rate: 0 }), c = modCost(md[k]); if (md[k] < MOD_MAX && save.scrap >= c.scrap) { save.scrap -= c.scrap; md[k]++; } }
@@ -1479,6 +1491,11 @@ function act() {
   }
   if (!isSafe()) return;
   const s = nearest(); if (!s) return;
+  if (mode === 'hub' && ITEM_DESC[s.id] && !save.tut.seen.includes(s.id)) { save.tut.seen.push(s.id); toast(ITEM_DESC[s.id]); saveNow(); } // first use: what this thing does
+  if (s.id === 'door' && (save.tut.stage === 'arcade' || save.tut.stage === 'fight')) { // the first-night tutorial starts at the arcade machine
+    if (save.tut.stage === 'arcade') { save.chips += 100; banner('+100 chips', 'Pick Neon Downtown to start your first night'); audio.sfx('loot'); }
+    save.tut.stage = 'pick'; saveNow(); hud(); arcadeSel = 0; return openMenu('arcade');
+  }
   if (s.lines) return say(s.lines);
   if (s.id === 'market') return travel('market', ...market.spawnFromHome, 0);
   if (s.id === 'mhome') return travel('hub', 2.75, -1.3, -Math.PI / 2);
@@ -1551,13 +1568,28 @@ function die() {
   const gone = PERKS.filter(k => tripPerks.includes(k.id)).map(k => k.name);
   save.perks = save.perks.filter(k => !tripPerks.includes(k)); tripPerks = [];
   save.chips = Math.max(0, save.chips - lost); save.buff = null; save.hp = stats().maxHp; saveNow();
-  const er = endlessRun; endlessRun = null;
-  $('deadtxt').textContent = (er ? `Endless run over: you survived ${er.waves} wave${er.waves === 1 ? '' : 's'}${er.waves > er.best0 ? ', a new best!' : `. Your best is ${save.endless.best}.`} ` : '') + (lost ? `You dropped ${lost} chips on the way home. ` : '') + (gone.length ? `You lost the unsecured ${gone.join(' and ')}. ` : '') + (er ? '' : `Wave ${save.wave} will be waiting.`);
+  const er = endlessRun; endlessRun = null; const sum = er ? endlessEnd(er) : '';
+  $('deadrun').innerHTML = sum; $('deadrun').classList.toggle('hidden', !er);
+  $('deadtxt').textContent = (lost ? `You dropped ${lost} chips on the way home. ` : '') + (gone.length ? `You lost the unsecured ${gone.join(' and ')}. ` : '') + (er ? '' : `Wave ${save.wave} will be waiting.`);
   $('dead').classList.add('show');
   setTimeout(() => $('wake').focus(), 300);
 }
 $('wake').addEventListener('click', () => { $('dead').classList.remove('show'); goHome(true); });
+$('runok').addEventListener('click', () => { $('runover').classList.add('hidden'); });
 
+// endless: a warning the first time each new enemy joins the swarm
+const ENDLESS_TIPS = { 3: ['Security drones', 'Tougher armoured drones join the swarm from now on'], 5: ['Leech drones', 'Fast little drones that bite and heal off you. Pick them off first'], 7: ['Gunners', 'Walking robots that shoot back from range'], 10: ['Brutes', 'Big heavy robots. Dash out of the way when they charge'] };
+const runTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+// endless: save the run to the top 5 and build the end-of-run card
+function endlessEnd(er) {
+  const run = { w: er.waves, k: er.kills || 0, t: Math.round(er.time || 0), d: Date.now() };
+  const h = [...(save.endless.hist || []), run].sort((a, b) => b.w - a.w || b.k - a.k || a.t - b.t); save.endless.hist = h.slice(0, 5); saveNow();
+  const isBest = er.waves > er.best0, rank = save.endless.hist.indexOf(run);
+  const rows = save.endless.hist.map((x, i) => `<li class="${x === run ? 'me' : ''}"><span>${i + 1}</span><b>${x.w} wave${x.w === 1 ? '' : 's'}</b><em>${x.k} kills · ${runTime(x.t)}</em></li>`).join('');
+  return `<div class="runhead">${isBest ? '<span class="runbest">New best!</span>' : ''}<div class="runbig">${er.waves}</div><div class="runlbl">wave${er.waves === 1 ? '' : 's'} survived</div></div>
+    <div class="runstats"><div><b>${run.k}</b><span>kills</span></div><div><b>${runTime(run.t)}</b><span>time</span></div><div><b>${save.endless.best}</b><span>best</span></div></div>
+    <p class="runtop">Your top runs${rank < 0 ? '' : ` · this one is #${rank + 1}`}</p><ol class="runlist">${rows}</ol>`;
+}
 let arcadePick = null, arcadeSel = 0, endlessRun = null; // endlessRun: { waves } while an endless run is on
 function goOut(pick) { arcadePick = pick || null; startWarp('out'); }
 function enterStreet() {
@@ -1571,7 +1603,7 @@ function enterStreet() {
     pl.hp = Math.min(pl.hp + (save.buff === 'noodles' ? 30 : 0), stats().maxHp);
     audio.setRain(false); audio.muffle(false);
     save.st.trips++;
-    if (contract) street.enterMission(contract, contract.tier); else { endlessRun = arcadePick?.endless ? { waves: 0, best0: save.endless.best } : null; if (endlessRun) { save.endless.runs++; rage = 0; } street.enter(arcadePick); arcadePick = null; }
+    if (contract) street.enterMission(contract, contract.tier); else { endlessRun = arcadePick?.endless ? { waves: 0, best0: save.endless.best, kills: 0, time: 0 } : null; if (endlessRun) { save.endless.runs++; rage = 0; } const tut = !!arcadePick?.tutorial; if (tut) save.tut.stage = 'fight'; street.enter(arcadePick); arcadePick = null; if (tut) setTimeout(controlsCard, 900); }
     camSnap = true; setHelp(); hud(); P.setArmed(true); empCd = 0; tripScrap = 0;
     audio.music(street.theme() || 'combat', 1); audio.ambience(street.theme());
     cvs.classList.add('aim');
@@ -1586,7 +1618,7 @@ function enterHome(fromDeath) {
     if (cut) { cut = null; $('cut').classList.remove('show'); $('cut').classList.add('hidden'); }
     $('boss').classList.add('hidden'); $('clearbox').classList.add('hidden'); setPause(false);
     if (!fromDeath) save.buff = null;
-    if (endlessRun) { const er = endlessRun; endlessRun = null; setTimeout(() => banner('Endless run over', `${er.waves} wave${er.waves === 1 ? '' : 's'} survived · best ${save.endless.best}`), 900); }
+    if (endlessRun) { const er = endlessRun; endlessRun = null; const sum = endlessEnd(er); const show = () => { if (warp || fading) return setTimeout(show, 250); $('runbody').innerHTML = sum; $('runover').classList.remove('hidden'); setTimeout(() => $('runok').focus(), 200); }; setTimeout(show, 600); }
     mode = 'hub'; street.leave(); audio.music('home'); audio.ambience('hub');
     setScene(hubScene); hubScene.add(P.g);
     pl.x = -2.25; pl.z = 1.75; pl.face = Math.PI / 2; pl.vx = pl.vz = 0;
@@ -1598,10 +1630,12 @@ function enterHome(fromDeath) {
     else if (!fromDeath && (tripChips || tripScrap)) banner('Home', `Brought back ${tripChips} chips${tripScrap ? ` and ${tripScrap} scrap` : ''}`);
     saveNow();
     if (fromDeath) say(['Ugh. Made it back. Barely.', 'Rest at the bed, then try again.']);
+    else if (save.tut.stage === 'done' && !save.tut.market) setTimeout(() => say(['Not bad for a first night.', 'The night market is right outside my door. Shops, upgrades, and the Last Call, where Dex and Juno hand out the real work.']), 700);
   }
 }
 // move between the bedroom, the market and the bar
 function travel(place, x, z, face) {
+  if (place === 'market' && save.tut.stage === 'done') save.tut.marketSeen = true;
   audio.sfx('door');
   // the lift runs between her apartment and the street; the bar is just next door
   const ride = place === 'hub' || mode === 'hub', go = ride ? fn => screen('lift', { secs: 2.6, dir: place === 'hub' ? 1 : -1 }, fn) : fade;
@@ -1921,9 +1955,9 @@ function tryParry() {
     const S = stats(), n = street.melee(pl.x, pl.z, pl.face, 9 * S.dmg);
     pl.kbx += Math.sin(pl.face) * 6; pl.kbz += Math.cos(pl.face) * 6; P.melee?.();
     if (n) { shakeAmt = Math.max(shakeAmt, 0.3); hitStop = 0.06; }
-    parryT = 0.2; parryCd = 0.55; return;
+    parryT = 0.2; parryCd = n ? 0.55 : 0; return; // a whiff costs nothing
   }
-  parryT = 0.2; parryCd = 0.7; P.shoot();
+  parryT = 0.2; parryCd = 0; parryWin = true; P.shoot(); // the cooldown only starts if a shot is actually parried
   $('parryfx').classList.remove('on'); void $('parryfx').offsetWidth; $('parryfx').classList.add('on');
 }
 function showClearBox(n) {
@@ -1954,6 +1988,7 @@ const GREET = {
 };
 function whoOf(npc) { const N = NPCS[npc]; return { name: N.name, color: N.color }; }
 function talkTo(npc, again) {
+  if ((npc === 'dex' || npc === 'juno') && !save.tut.contracts) { save.tut.contracts = true; save.tut.market = true; saveNow(); setTimeout(() => banner('Contracts unlocked', 'Take jobs from the Contracts tab on your computer'), 400); }
   if (npc === 'dex' && allDone('dex') && !save.guild.invited) return guildInvite(); // he's been waiting to ask her
   const N = NPCS[npc], who = whoOf(npc), back = () => talkTo(npc, true);
   const met = save.talked['hi_' + npc]; save.talked['hi_' + npc] = true;
@@ -2067,6 +2102,75 @@ $('newgame').addEventListener('click', () => setPause(true, 'saves'));
 
 // ---------- arrows at the screen edge for enemies out of view ----------
 const arrowEls = [], av = new THREE.Vector3();
+// ---------- the first-night tutorial ----------
+const ITEM_DESC = {
+  desk: 'Computer: buy upgrades with chips, check achievements and factions, and take contracts.',
+  mirror: 'Mirror: change your outfit, for free.',
+  food: 'Nightstand: eat a snack for a bonus on your next trip out.',
+  bed: 'Bed: rest to restore your health and save the game.',
+  door: 'Arcade machine: pick a stage and it warps you into the fight.',
+  market: 'Front door: walk down to the night market, with shops and the Last Call bar.',
+  window: 'Window: look out over the city.',
+};
+const contractsTip = () => save.tut.stage === 'done' ? 'Visit the Last Call and speak to Dex or Juno to access the contracts.' : 'Finish your first night at the arcade machine first.';
+const tutorialOn = () => mode === 'street' && street.tutorial();
+let toastT = 0;
+function toast(text) { const el = $('toast'); el.textContent = text; el.classList.add('show'); toastT = 5; }
+function controlsCard() {
+  if (warp || fading) return setTimeout(controlsCard, 300); // wait until the warp has finished
+  if (mode !== 'street') return;
+  const K = k => keyName(key(k));
+  const lines = touch ? [
+    { who: 'nyx', text: 'Left stick to move. Right stick to aim, and push it further to shoot.' },
+    { who: 'nyx', text: 'Tap DASH to dodge through shots. Tap a stim to heal, and when the rage bar fills, tap it.' },
+    { who: 'nyx', text: 'Six drones. Clear them out and the night is mine. Tap to start.' },
+  ] : [
+    { who: 'nyx', text: `Move with ${K('up')}${K('left')}${K('down')}${K('right')}. Aim with the mouse and left click to shoot.` },
+    { who: 'nyx', text: `${K('dash')} or right click to dash through shots. ${K('heal')} uses a stim kit. Wheel or 1-5 switches guns.` },
+    { who: 'nyx', text: `Kills fill the rage bar under my health. When it shakes, ${K('emp')} lets it all out.` },
+    { who: 'nyx', text: 'Six drones. Clear them out and the night is mine. Click to start.' },
+  ];
+  cutscene('story', 1, () => street.startTutorial(), { id: 'tutorial', title: 'First night · How to fight', full: PLAYER_NAME, lines, pic: '' });
+}
+function tutWaypoint() {
+  const T = save.tut;
+  if (mode === 'hub' && T.stage !== 'done') { const s = STATIONS.find(x => x.id === 'door'); return { title: 'Tutorial', text: 'Play the arcade machine: +100 chips', wp: { x: s.at[0], z: s.at[1], label: 'Arcade · +100 chips', y: 2.4 } }; }
+  if (T.stage === 'done' && !T.contracts) {
+    if (mode === 'hub') { const s = STATIONS.find(x => x.id === 'market'); return { title: 'Next', text: 'Explore the night market', wp: { x: s.at[0], z: s.at[1], label: 'Night market' } }; }
+    if (mode === 'market') { const s = market.stations.find(x => x.id === 'bar'); return { title: 'Next', text: 'Find Dex or Juno in the Last Call', wp: s ? { x: s.at[0], z: s.at[1], label: 'The Last Call' } : null }; }
+    if (mode === 'bar') { const s = barPlace.stations.find(x => x.id === 'npc:dex'); return { title: 'Next', text: 'Talk to Dex or Juno to unlock contracts', wp: s ? { x: s.at[0], z: s.at[1], label: 'Dex' } : null }; }
+  }
+  return null;
+}
+// the objective box at the top centre, and a waypoint marker for where to go next
+let objKey = '', objFlashT = 0; const wv = new THREE.Vector3();
+function questHud() {
+  let title = '', text = '', wp = null;
+  if (mode === 'street' && !cut && !warp) {
+    const M = street.mission();
+    if (M) { title = contract?.op ? 'Net Guild op' : contract?.guild ? 'Guild job' : 'Contract'; text = M.status(); wp = M.waypoint?.({ x: pl.x, z: pl.z }, street.home, street.enemyList()) || null; }
+    else if (tutorialOn()) { title = 'Tutorial'; text = 'Clear the wave: shoot every drone'; }
+  } else if (isSafe() && !menuOpen && !talk && !cut && !warp) { const q = tutWaypoint(); if (q) { title = q.title; text = q.text; wp = q.wp; } }
+  const ob = $('objective');
+  if (!text) { ob.classList.add('hidden'); objKey = ''; }
+  else {
+    ob.classList.remove('hidden'); $('objtitle').textContent = title; if ($('objtext').textContent !== text) $('objtext').textContent = text;
+    const key = title + text.replace(/\d+%?|\d+s/g, '#');
+    if (objKey && key !== objKey) { ob.classList.remove('flash'); void ob.offsetWidth; ob.classList.add('flash'); audio.sfx('click'); }
+    objKey = key;
+  }
+  const el = $('wpt');
+  if (!wp) { el.classList.add('hidden'); return; }
+  const r = cvs.getBoundingClientRect(), cx = r.width / 2, cy = r.height / 2, m = 46;
+  wv.set(wp.x, wp.y ?? 2.2, wp.z).project(camera);
+  let x = wv.x, y = wv.y; const behind = wv.z > 1; if (behind) { x = -x; y = -y; }
+  const on = !behind && Math.abs(x) < 0.92 && Math.abs(y) < 0.86;
+  let px = cx + x * cx, py = cy - y * cy;
+  if (!on) { const dx = x * cx, dy = -y * cy, k = Math.min((cx - m) / Math.max(1e-6, Math.abs(dx)), (cy - m) / Math.max(1e-6, Math.abs(dy))); px = cx + dx * k; py = cy + dy * k; el.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); }
+  el.classList.remove('hidden'); el.classList.toggle('edge', !on);
+  el.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`;
+  $('wptlabel').textContent = wp.label; $('wptdist').textContent = Math.round(Math.hypot(wp.x - pl.x, wp.z - pl.z)) + ' m';
+}
 function arrows() {
   const list = mode === 'street' && !cut ? street.enemyList() : [];
   { const M = mode === 'street' && !cut ? street.mission() : null; if (M?.type === 'escort' && M.core) list.unshift({ x: M.core.x, z: M.core.z, kind: M.core.hitT > 0 ? 'courier hurt' : 'courier' }); } // the courier bot gets its own arrow
@@ -2121,9 +2225,10 @@ function frame() {
   if (paused) { composer.render(0); requestAnimationFrame(frame); return; }
   dt *= rageTick(rdt); rageHud();
   if (mode !== 'title') save.st.time += dt;
-  parryT = Math.max(0, parryT - dt); parryCd = Math.max(0, parryCd - dt); sweepT = mode === 'street' ? Math.max(0, sweepT - dt) : 0;
+  parryT = Math.max(0, parryT - dt); if (parryT <= 0) parryWin = false; parryCd = Math.max(0, parryCd - dt); sweepT = mode === 'street' ? Math.max(0, sweepT - dt) : 0;
   if (empCd > 0 && mode === 'street' && !cut && menuOpen !== 'inv') { empCd -= dt; if (empCd <= 0) audio.sfx('empReady'); }
   if (stimCd > 0) stimCd -= dt;
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
   achT -= dt; if (achT <= 0 && mode !== 'title') { achT = 0.5; achCheck(); }
   const S = stats();
 
@@ -2204,6 +2309,7 @@ function frame() {
   }
   if (mode === 'hub' && arcade.cv) { arcade.t += dt; if ((arcade.tick = (arcade.tick || 0) + dt) > 0.1 || arcade.flash > 0) { arcade.tick = 0; drawArcade(arcade.t); } arcade.light.intensity = 2.2 + Math.sin(arcade.t * 7) * 0.3 + arcade.flash * 6; }
   if (mode === 'street') {
+    if (endlessRun && !cut && !loading.on && menuOpen !== 'inv' && !paused) endlessRun.time += dt;
     if (!cut && !loading.on && menuOpen !== 'inv') street.update(dt, { x: pl.x, z: pl.z, hurt, parry: parryT, sweep: sweepT > 0 && sweepW ? { r: sweepW.reach, arc: sweepW.arc, face: pl.face } : null }, S);
     hud();
     $('prompt').classList.toggle('hidden', !street.nearHome(pl.x, pl.z) || !active);

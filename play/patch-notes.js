@@ -1,5 +1,20 @@
 // Patch notes, newest first. To add an update, put a new entry at the top of this list.
 export const PATCH_NOTES = [
+  { date: 'Dec 22, 2026', title: 'First night and the new heist', items: [
+    'New players now get a guided first night. The arcade machine is marked with a 100 chip reward, Neon Downtown is highlighted, and a controls card plays before the first wave. Clear it for 200 XP and 100 chips.',
+    'The Contracts tab on the computer opens once you talk to Dex or Juno at the Last Call. Hover the locked tab to see what to do. Your first trip home also points you to the night market.',
+    'The first time you use something in your room, a short note says what it does.',
+    'Quest updates now show in a clear box at the top centre of the screen, and a waypoint marker with the distance points to where you need to go in every contract.',
+    'Data Heist is a new map: a start room, a long main tunnel, side rooms and two locked vaults. Find the red and blue keycards to open the vault doors, and grab the new data shard cores. Walls fade out when you are behind them.',
+    'Nyx has a reworked rig and new animations: fingers, toes and hair that move, a proper two-handed grip on every gun and a smoother walk and run.',
+    'Endless Swarm now ends with a run card showing your waves, kills and time, plus your top 5 runs. A warning shows the first time each new enemy type joins the swarm.',
+    'Added an Inventory button, and hovering a perk now shows what it does.',
+    'A parry that hits nothing no longer puts the parry on cooldown.',
+    'Cut the Head Off: the bunker door is wider, so the commander can now come out and fight.',
+    'Courier Run: while the security gate is locked and you hack the panel, the courier bot sits inside a shield and can\'t be hurt.',
+    'The Net Guild now shows in the Factions list on the inventory screen, with how many ops you have finished.',
+    'Fixed her hand bending oddly at home after holding a gun. Her hands are always empty and relaxed at home now.',
+  ] },
   { date: 'Dec 22, 2026', title: 'Loading screens', items: [
     'Three new pixel art loading screens starring Nyx.',
     'The Night Owl sign now lights up letter by letter as the game starts, and when you wake up after a blackout.',
