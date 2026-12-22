@@ -46,7 +46,7 @@ export const UNITS = {
             hint: 'Keep the front towards the enemy. Weak in the side and rear.' },
   aa:     { name: 'Anti-air vehicle', short: 'Anti-air', sym: 'aa', move: 'track', cost: 120, hp: 50, speed: 12, vision: 185, radius: 3.9, turn: 1.5, armour: [30,20,14], weapons: ['aa35'], smoke: 1,
             hint: 'Tears helicopters apart and scares off infantry.' },
-  heli:   { name: 'Attack helicopter', short: 'Helicopter', sym: 'heli', move: 'air', alt: 21, cost: 230, hp: 62, speed: 24, vision: 185, radius: 5, turn: 2.2, armour: [7,7,6], weapons: ['hellfire','chain30'], smoke: 1,
+  heli:   { name: 'Attack helicopter', short: 'Helicopter', sym: 'heli', move: 'air', alt: 21, cost: 350, hp: 62, speed: 24, vision: 185, radius: 5, turn: 2.2, armour: [7,7,6], weapons: ['hellfire','chain30'], smoke: 1,
             hint: 'Fast tank hunter. Cannot hold ground, and fears anti-air.' },
   mortar: { name: 'Mortar carrier', short: 'Mortar', sym: 'mortar', move: 'track', cost: 135, hp: 44, speed: 11, vision: 100, radius: 3.8, turn: 1.5, armour: [26,16,12], weapons: ['mortar'], smoke: 1,
             hint: 'Fires over hills at anything your side can see.' },
@@ -55,9 +55,8 @@ export const UNITS = {
 };
 
 export const RULES = {
-  dt: 0.1, cap: 22, tickets: 500, startPoints: 260,
-  baseIncome: 2.4, objIncome: 0.6, landIncome: 2.2, bleed: 0.16, landBleed: 3.2, arrive: 5,
-  strike: { cost: 120, cooldown: 45, delay: 8, shells: 12, over: 6, scatter: 26, dmg: 42, radius: 10, pen: 90 },
+  dt: 0.1, cap: 22, tickets: 500, startPoints: 1000, foePoints: 700,
+  baseIncome: 3.6, objIncome: 0.9, landIncome: 3.3, bleed: 0.16, landBleed: 3.2, arrive: 5,
   coop: { max: 4, income: 0.7, extraCap: 6, capMax: 34, start: ['tank', 'ifv', 'rifle'], join: ['tank', 'rifle'] }, // each co-op player's share
   start: ['tank', 'ifv', 'recon', 'rifle', 'rifle', 'truck'],
   giveWay: { side: 7.5, ahead: 9, seconds: 1.9, wait: 2 }, // how far infantry clear a vehicle's path, how early, and how long before they return
@@ -74,6 +73,16 @@ export const WORKS = {
   bunker: { name: 'Bunker',        cost: 130, time: 22, w: 9,  d: 7,  hp: 320, hint: 'One squad behind logs and earth. Very hard to dig out.' },
   berm:   { name: 'Tank position', cost: 60,  time: 12, w: 9,  d: 10, hp: 260, hint: 'Earth bank for one vehicle. Much harder to hit from the front.' },
   traps:  { name: 'Tank traps',    cost: 50,  time: 8,  w: 18, d: 3,  hp: 150, hint: 'No vehicle gets through. Men can.' },
+};
+// Fire support called in from off the map. Each kind reloads on its own.
+// wide and deep are half the size of the target area in metres; march is how far the fire walks towards the enemy; screen is seconds of smoke.
+export const GUNS = {
+  mortar:  { name: 'Mortars',         cost: 60,  cooldown: 20, delay: 4,  shells: 10, over: 5,   scatter: 14,  dmg: 26,  radius: 7,  pen: 40,  hint: 'Quick and cheap. Good against infantry in the open.' },
+  barrage: { name: 'Howitzers',       cost: 120, cooldown: 45, delay: 8,  shells: 12, over: 6,   scatter: 26,  dmg: 42,  radius: 10, pen: 90,  hint: 'Heavy shells for groups, bunkers and trenches.' },
+  guided:  { name: 'Guided shells',   cost: 170, cooldown: 40, delay: 6,  shells: 2,  over: 1.2, scatter: 1.5, dmg: 150, radius: 7,  pen: 260, hint: 'Two shells on one exact spot. Destroys a parked tank or a bunker, misses anything that drives off.' },
+  rolling: { name: 'Rolling barrage', cost: 220, cooldown: 70, delay: 8,  shells: 30, over: 15,  wide: 34, deep: 10, march: 110, dmg: 38, radius: 9, pen: 70, hint: 'A wall of shells that walks towards the enemy. Advance behind it.' },
+  rockets: { name: 'Rocket salvo',    cost: 280, cooldown: 90, delay: 10, shells: 40, over: 6,   scatter: 46,  dmg: 36,  radius: 9,  pen: 70,  hint: 'Forty rockets over a wide area. Keep your own troops well clear.' },
+  smoke:   { name: 'Smoke screen',    cost: 40,  cooldown: 25, delay: 4,  shells: 9,  over: 2.5, wide: 44, deep: 4, screen: 30, radius: 11, hint: 'A wall of smoke that blocks the enemy\u2019s view for 30 seconds. Harmless.' },
 };
 export const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.35 };
 

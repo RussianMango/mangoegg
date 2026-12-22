@@ -1,25 +1,26 @@
 // The battle itself. Fixed 10 Hz steps, seeded random numbers, no rendering:
 // the same seed and orders always give the same battle, and state saves to JSON.
-import { UNITS, WEAPONS, WORKS, RULES, DIFFICULTY, unitKey } from './data.js';
+import { UNITS, WEAPONS, WORKS, GUNS, RULES, DIFFICULTY, unitKey } from './data.js';
 import { mapOf, BASES, HALF, CELL, N, clamp, lerp, rng } from './map.js';
 import { findPath, nearestOpen } from './path.js';
 
 export const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const DT = RULES.dt, alt = u => UNITS[u.type].alt || 0, role = u => UNITS[u.type].role;
+const cool = P => { for (const k in P.strikeCd) if (--P.strikeCd[k] <= 0) delete P.strikeCd[k]; };
 export const FOG_N = 80, FOG_CELL = 8;
 export const LAND_N = 40, LAND_CELL = 16; // who holds each patch of ground: 1 is team 0, -1 is team 1
 
 export class Sim {
   constructor({ seed = 7, difficulty = 'normal', map, saved, players = [], nations = ['nato', 'russia'], setup = null } = {}) {
     map ??= mapOf(saved?.place); this.map = map; this.events = [];
-    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.rand = rng(rand); }
+    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.rand = rng(rand); for (const P of [...this.teams, ...this.players]) if (typeof P.strikeCd !== 'object') P.strikeCd = {}; for (const k of this.strikes) { k.k ??= 'barrage'; k.fall ??= []; } } /* older saves had one kind of artillery */
     else {
-      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], strikes: [], wrecks: [], works: [], winner: null, players: players.map(p => ({ ...p, points: (setup?.points?.[0] ?? RULES.startPoints) * .8, strikeCd: 0, ack: 0 })) });
+      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], strikes: [], wrecks: [], works: [], winner: null, players: players.map(p => ({ ...p, points: setup?.points?.[0] ?? RULES.startPoints, strikeCd: {}, ack: 0 })) });
       this.rand = rng(seed); map.works([]);
       this.land = Array.from({ length: LAND_N ** 2 }, (_, k) => (k / LAND_N | 0) * LAND_CELL - HALF + 8 > map.front((k % LAND_N) * LAND_CELL - HALF + 8) + (Q.push || 0) ? 1 : -1);
       this.objectives = map.objectives.map(o => { const back = Q.attacker != null && Math.abs(o.z - map.front(o.x)) > 55 ? (o.z > 0 ? 0 : 1) : -1; return { ...o, owner: back, prog: back < 0 ? 0 : back ? -100 : 100 }; });
-      this.teams = [0, 1].map(t => ({ points: Q.points?.[t] ?? RULES.startPoints, tickets: this.full[t], strikeCd: 0, queue: [], kills: 0, losses: 0, ai: null }));
+      this.teams = [0, 1].map(t => ({ points: (Q.points?.[t] ?? (t ? RULES.foePoints : RULES.startPoints)) * (t && players.length > 1 ? players.length * .625 : 1), tickets: this.full[t], strikeCd: {}, queue: [], kills: 0, losses: 0, ai: null }));
       // Each side's opening force: the standard one, or whatever a campaign brings. [role, player, experience]
       const n = players.length, std = n > 1 ? players.flatMap((_, p) => [...RULES.coop.start, 'truck'].map(k => [k, p])) : RULES.start.map(k => [k, 0]);
       for (const t of [0, 1]) { const list = Q.forces?.[t]?.map(([k, vet, loan], i) => [k, n > 1 && !t ? i % n : 0, vet, loan]) || std, keep = Q.attacker === 1 - t ? this.objectives.filter(o => o.owner !== 1 - t).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)) : []; let g = 0;
@@ -79,17 +80,23 @@ export class Sim {
   purse(team, owner) { return (team === 0 && this.players[owner ?? 0]) || this.teams[team]; }
   cap(owner) { const n = this.crew, all = n > 1 ? Math.min(RULES.coop.capMax, RULES.cap + RULES.coop.extraCap * (n - 1)) : RULES.cap; return owner == null ? all : Math.floor(all / n); }
   count(team, owner) { const f = u => owner == null || u.owner === owner; return this.units.reduce((n, u) => n + (u.team === team && f(u)), 0) + this.teams[team].queue.filter(f).length; }
-  addPlayer(p) { const i = this.players.push({ ...p, points: RULES.startPoints * .8, strikeCd: 0, ack: 0 }) - 1; RULES.coop.join.forEach((k, j) => { this.spawn(k, 0, BASES[0].x + (j * 2 - 1) * 14, BASES[0].z, i); }); return i; }
+  addPlayer(p) { const i = this.players.push({ ...p, points: RULES.startPoints, strikeCd: {}, ack: 0 }) - 1; RULES.coop.join.forEach((k, j) => { this.spawn(k, 0, BASES[0].x + (j * 2 - 1) * 14, BASES[0].z, i); }); return i; }
   dropPlayer(i) { const p = this.players[i], to = this.players.findIndex((q, j) => j !== i && !q.gone); if (!p || p.gone || to < 0) return; p.gone = true; this.players[to].points += p.points; p.points = 0; for (const u of [...this.units, ...this.teams[0].queue]) if (u.owner === i && (u.team ?? 0) === 0) u.owner = to; }
   // Orders from a player, possibly over the network: only known commands with sane values get through.
   command(player, name, a) { const num = v => typeof v === 'number' && Number.isFinite(v), own = this.players.length ? player : null, ids = Array.isArray(a?.[0]) ? a[0].filter(num).slice(0, 40) : [];
     if (name === 'order') { const o = a[1]; if (!o || !['move', 'amove', 'reverse', 'attack', 'stop', 'mount'].includes(o.type)) return false; if (o.type === 'attack' || o.type === 'mount' ? !num(o.target) : o.type !== 'stop' && !(num(o.x) && num(o.z))) return false; const x = clamp(o.x ?? 0, -HALF, HALF), z = clamp(o.z ?? 0, -HALF, HALF); this.order(0, ids, { type: o.type, x, z, target: o.target, queue: !!o.queue, face: num(o.face) ? o.face : undefined }, own); return true; }
     if (name === 'dismount') { this.dismount(0, ids, own); return true; } if (name === 'hold') { this.setHold(0, ids, !!a[1], own); return true; } if (name === 'smoke') { this.popSmoke(0, ids, own); return true; }
-    if (name === 'build') return num(a[1]) && num(a[2]) && num(a[3]) && this.build(0, String(a[0]), clamp(a[1], -HALF, HALF), clamp(a[2], -HALF, HALF), a[3], player || 0); if (name === 'buy') return Object.hasOwn(UNITS, a[0]) && this.buy(0, a[0], own); if (name === 'strike') return num(a[0]) && num(a[1]) && this.strike(0, clamp(a[0], -HALF, HALF), clamp(a[1], -HALF, HALF), own); return false; }
+    if (name === 'build') return num(a[1]) && num(a[2]) && num(a[3]) && this.build(0, String(a[0]), clamp(a[1], -HALF, HALF), clamp(a[2], -HALF, HALF), a[3], player || 0); if (name === 'buy') return Object.hasOwn(UNITS, a[0]) && this.buy(0, a[0], own); if (name === 'strike') return num(a[0]) && num(a[1]) && typeof a[2] === 'string' && this.strike(0, a[2], clamp(a[0], -HALF, HALF), clamp(a[1], -HALF, HALF), own); return false; }
   buy(team, type, owner) { const T = this.teams[team], P = this.purse(team, owner), key = unitKey(UNITS[type]?.role || type, this.nationOf(team, owner ?? 0)), d = UNITS[key]; if (!d || P.points < d.cost || this.count(team, owner) >= this.cap(owner)) return false;
     P.points -= d.cost; T.queue.push({ type: key, owner: owner ?? 0, at: this.tick + RULES.arrive / DT }); return true; }
-  strike(team, x, z, owner) { const T = this.purse(team, owner), S = RULES.strike; if (T.points < S.cost || T.strikeCd > 0) return false;
-    T.points -= S.cost; T.strikeCd = S.cooldown; this.strikes.push({ team, x, z, at: this.tick + S.delay / DT, left: S.shells }); this.emit('strike', { team, x, z }); return true; }
+  // Artillery. `ready` says whether a kind can be paid for and has reloaded.
+  ready(P, k) { return Object.hasOwn(GUNS, k) && P.points >= GUNS[k].cost && !(P.strikeCd[k] > 0); }
+  strike(team, k, x, z, owner) { const P = this.purse(team, owner); if (!this.ready(P, k)) return false; const S = GUNS[k];
+    P.points -= S.cost; P.strikeCd[k] = S.cooldown; this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [] }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
+  // Shells are aimed one at a time and seen falling for a moment before they land.
+  shell(q) { const S = GUNS[q.k], done = (S.shells - q.left) / Math.max(1, S.shells - 1), side = q.team ? 1 : -1; let x, z; if (S.scatter) { const a = this.rand() * 6.283, r = S.scatter * Math.sqrt(this.rand()); x = q.x + Math.cos(a) * r; z = q.z + Math.sin(a) * r; } else { x = q.x + (S.screen ? (done * 2 - 1) * S.wide : (this.rand() * 2 - 1) * S.wide); z = q.z + (this.rand() * 2 - 1) * S.deep + side * (S.march || 0) * done; }
+    q.left--; q.at += S.over / S.shells / DT; q.fall.push([x, z, this.tick + 6]); this.emit('fall', { x, z, k: q.k, team: q.team }); }
+  burst(q, x, z) { const S = GUNS[q.k]; if (!S.screen) return this.blast(x, z, S, S.pen, 40, 0); this.smokes.push({ x, z, r: S.radius, until: this.tick + S.screen / DT }); this.emit('screen', { x, z }); }
 
   // ---- riding ------------------------------------------------------------
   riders(v) { return UNITS[v.type].seats ? this.units.filter(u => u.in === v.id && u.hp > 0) : []; }
@@ -289,9 +296,8 @@ export class Sim {
     this.separate(); this.skirt(); for (const u of this.units) if (u.in) { const v = this.byId.get(u.in); if (!v || v.hp <= 0) { u.in = 0; continue; } Object.assign(u, { x: v.x, z: v.z, px: v.px, pz: v.pz, a: v.a, pa: v.pa, moving: false }); }
     for (const s of this.shots) { s.t += DT; const t = this.byId.get(s.to); if (s.hit && t && t.hp > 0) { s.tx = t.x; s.tz = t.z; } if (s.t >= s.T) { s.done = true; this.impact(s); } }
     this.shots = this.shots.filter(s => !s.done); this.smokes = this.smokes.filter(s => s.until > this.tick);
-    const S = RULES.strike;
-    for (const k of this.strikes) if (this.tick >= k.at) { const a = this.rand() * 6.283, r = S.scatter * Math.sqrt(this.rand()); this.blast(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, S, S.pen, 40, 0); k.left--; k.at = this.tick + S.over / S.shells / DT; }
-    this.strikes = this.strikes.filter(k => k.left > 0);
+    for (const q of this.strikes) { while (q.left > 0 && this.tick >= q.at) this.shell(q); for (const [x, z, at] of q.fall) if (at <= this.tick) this.burst(q, x, z); q.fall = q.fall.filter(f => f[2] > this.tick); }
+    this.strikes = this.strikes.filter(q => q.left > 0 || q.fall.length);
     if (this.units.some(u => u.hp <= 0)) { this.units = this.units.filter(u => u.hp > 0); this.index(); }
     if (this.tick % 10 === 0) this.second();
   }
@@ -307,7 +313,7 @@ export class Sim {
       o.prog = clamp(o.prog + s * 5 * Math.min(4, n[t] + 1), -100, 100); if (o.owner === 1 - t && o.prog * s >= 0) { o.owner = -1; this.emit('lost', { id: o.id, team: 1 - t }); }
       if (o.owner !== t && o.prog * s >= 100) { o.owner = t; this.emit('captured', { id: o.id, team: t }); } }
     const held = [0, 1].map(t => this.objectives.filter(o => o.owner === t).length);
-    this.teams.forEach((T, t) => { if (t || !this.players.length) T.points += this.income(t); else for (const p of this.players) if (!p.gone) { p.points += this.income(0); p.strikeCd = Math.max(0, p.strikeCd - 1); } T.strikeCd = Math.max(0, T.strikeCd - 1); T.tickets -= Math.max(0, held[1 - t] - held[t]) * RULES.bleed + Math.max(0, .47 - this.share(t)) * RULES.landBleed;
+    this.teams.forEach((T, t) => { if (t || !this.players.length) T.points += this.income(t); else for (const p of this.players) if (!p.gone) { p.points += this.income(0); cool(p); } cool(T); T.tickets -= Math.max(0, held[1 - t] - held[t]) * RULES.bleed + Math.max(0, .47 - this.share(t)) * RULES.landBleed;
       for (const q of T.queue) if (q.at <= this.tick) { q.done = true; const s = t ? -1 : 1, u = this.spawn(q.type, t, BASES[t].x + (this.rand() - .5) * 60, BASES[t].z + 18 * s, q.owner ?? 0); u.orders = [{ type: 'move', x: BASES[t].x + (this.rand() - .5) * 70, z: BASES[t].z - (15 + this.rand() * 18) * s, face: null }]; this.emit('arrived', { id: u.id, team: t, type: q.type }); }
       T.queue = T.queue.filter(q => !q.done); });
     this.resupply(); this.construct();

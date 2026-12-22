@@ -1,5 +1,5 @@
 // Computer commander. Plays by the player's rules: same orders, same fog, same shop.
-import { UNITS, WEAPONS, RULES } from './data.js';
+import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
 import { BASES } from './map.js';
 const MIX = { rifle: 5, tank: 3.4, ifv: 3, at: 2, recon: 1.2, mortar: 1.5, truck: 1, heli: 1.3, aa: .9, drone: 2, uav: .9 };
 const R = u => UNITS[u.type].role;
@@ -13,12 +13,15 @@ export function think(sim, team) {
     if (foes.filter(f => R(f) === 'tank').length > 1) { mix.at += 2; mix.tank += 1; } if (foes.filter(f => UNITS[f.type].move === 'foot').length > 2) { mix.ifv += 1; mix.mortar += 1; }
     A.want = Object.keys(mix).map(k => [k, ((have[k] || 0) + .6 + sim.rand() * .5) / mix[k]]).sort((a, b) => a[1] - b[1])[0][0]; }
   if (sim.buy(team, A.want)) A.want = null;
-  // Artillery on clumps of three or more.
-  if (T.points > RULES.strike.cost * 1.3 && T.strikeCd <= 0) { const c = foes.map(f => ({ f, n: foes.filter(g => D(f, g) < 24 && !g.moving).length })).sort((a, b) => b.n - a.n)[0];
-    if (c && c.n >= 3 && !mine.some(u => D(u, c.f) < 42)) sim.strike(team, c.f.x, c.f.z); }
+  // Artillery: rockets for a crowd, howitzers for a group, a guided shell for a parked tank, mortars for a few men.
+  const gun = (k, spare = 1.3) => sim.ready(T, k) && T.points > GUNS[k].cost * spare, clear = (p, r) => !mine.some(u => D(u, p) < r), still = foes.filter(f => !f.moving && !UNITS[f.type].alt);
+  const crowd = still.map(f => ({ f, n: still.filter(g => D(f, g) < 24).length, wide: still.filter(g => D(f, g) < 44).length })).sort((a, b) => b.n - a.n)[0];
+  if (crowd) { const { f, n, wide } = crowd, tank = still.find(u => R(u) === 'tank' && u.hp > UNITS[u.type].hp * .4 && clear(u, 16));
+    if (wide >= 6 && gun('rockets') && clear(f, 66)) sim.strike(team, 'rockets', f.x, f.z); else if (n >= 3 && gun('barrage') && clear(f, 42)) sim.strike(team, 'barrage', f.x, f.z);
+    else if (tank && gun('guided', 1.8)) sim.strike(team, 'guided', tank.x, tank.z); else if (n >= 2 && UNITS[f.type].move === 'foot' && gun('mortar', 3) && clear(f, 28)) sim.strike(team, 'mortar', f.x, f.z); }
 
   // Fire from someone nobody can see: after a few hits, shell the trees or houses it seems to come from.
-  if (T.points > RULES.strike.cost && T.strikeCd <= 0) { const n = {}; for (const u of mine) if (u.hit && !u.hit.remote && sim.tick - u.hit.at < 80) { const b = sim.byId.get(u.hit.by); if (b && !sim.visible(b, team)) (n[b.id] ??= { x: b.x, z: b.z, n: 0 }).n++; } const s = Object.values(n).sort((a, b) => b.n - a.n)[0]; if (s && s.n >= 2 && sim.rand() < .12 && !mine.some(u => D(u, s) < 38)) sim.strike(team, s.x + (sim.rand() - .5) * 24, s.z + (sim.rand() - .5) * 24); }
+  if (gun('barrage', 1)) { const n = {}; for (const u of mine) if (u.hit && !u.hit.remote && sim.tick - u.hit.at < 80) { const b = sim.byId.get(u.hit.by); if (b && !sim.visible(b, team)) (n[b.id] ??= { x: b.x, z: b.z, n: 0 }).n++; } const s = Object.values(n).sort((a, b) => b.n - a.n)[0]; if (s && s.n >= 2 && sim.rand() < .12 && !mine.some(u => D(u, s) < 38)) sim.strike(team, 'barrage', s.x + (sim.rand() - .5) * 24, s.z + (sim.rand() - .5) * 24); }
 
   const fighters = [], rides = A.rides ??= {};
   for (const u of mine) { const d = UNITS[u.type], low = u.hp < d.hp * .38 || R(u) !== 'uav' && u.w.some((s, i) => i === 0 && s.ammo < WEAPONS[s.id].ammo * .08);

@@ -21,7 +21,7 @@ export const NATIONS = {
     tank:   { name: 'Leopard 2A4M CAN', tag: 'Leopard 2', look: 'leo2a4m', cost: 230, armour: [480, 190, 75], arms: { gun120: 'L/44 120 mm', coax: 'C6 machine gun' } },
     aa:     { name: 'RBS 70 NG detachment', tag: 'RBS 70', look: 'rbs70', move: 'wheel', cost: 100, hp: 34, armour: [4, 4, 4], weapons: ['rbs70', 'coax'], arms: { rbs70: 'RBS 70 NG missiles', coax: 'C6 machine gun' } },
     mortar: { name: 'Bison mortar carrier', tag: 'Bison', look: 'bison', move: 'wheel', cost: 120, arms: { mortar: '81 mm mortar' } },
-    heli:   { name: 'CH-146 Griffon', tag: 'Griffon', look: 'griffon', seats: 8, cost: 150, hp: 56, vision: 205, weapons: ['gau21'], arms: { gau21: 'GAU-21 .50 cal' }, hint: 'Armed scout. Sees far and chews up infantry, but carries no missiles. Lifts one squad.' },
+    heli:   { name: 'CH-146 Griffon', tag: 'Griffon', look: 'griffon', seats: 8, cost: 240, hp: 56, vision: 205, weapons: ['gau21'], arms: { gau21: 'GAU-21 .50 cal' }, hint: 'Armed scout. Sees far and chews up infantry, but carries no missiles. Lifts one squad.' },
     uav:    { name: 'Raven B', tag: 'Raven', look: 'wing' }, truck: { name: 'MSVS truck', tag: 'MSVS', look: 'msvs' } } },
   nato: { name: 'NATO battlegroup', short: 'NATO', camo: 2, paint: '#5f6b48', cloth: '#6a6c4d', vest: '#50523a', band: null, units: {
     rifle:  { name: 'Infantry section', tag: 'Rifles', gunner: 'light', tube: 'pzf', arms: { rifle: 'HK416 and G36', mg: 'MG5', law: 'Panzerfaust 3' } },
@@ -67,5 +67,14 @@ export const NATIONS = {
     mortar: { name: '2S9 Nona', tag: 'Nona', look: 'nona', arms: { mortar: '2A51 120 mm' } },
     heli:   { name: 'Ka-52 Alligator', tag: 'Ka-52', look: 'ka52', hp: 66, arms: { hellfire: 'Vikhr missiles', chain30: '2A42 30 mm' } },
     uav:    { name: 'Orlan-10', tag: 'Orlan-10', look: 'wing' }, truck: { name: 'Ural-4320', tag: 'Ural', look: 'ural' } } },
+};
+// What each army fires when artillery is called.
+export const BATTERY = {
+  usa:     { mortar: 'M120 mortars', barrage: 'M109A7 Paladin', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'M270 MLRS', smoke: 'M777 smoke shells' },
+  canada:  { mortar: '81 mm mortars', barrage: 'M777 howitzers', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'Allied HIMARS', smoke: 'M777 smoke shells' },
+  nato:    { mortar: '120 mm mortars', barrage: 'PzH 2000', guided: 'SMArt 155', rolling: 'CAESAR battery', rockets: 'MARS II', smoke: '155 mm smoke shells' },
+  poland:  { mortar: 'M120 Rak', barrage: 'AHS Krab', guided: 'APR 155', rolling: 'AHS Krab battery', rockets: 'WR-40 Langusta', smoke: '155 mm smoke shells' },
+  ukraine: { mortar: '120 mm mortars', barrage: '2S22 Bohdana', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'BM-21 Grad', smoke: '155 mm smoke shells' },
+  russia:  { mortar: '2S12 Sani', barrage: '2S19 Msta-S', guided: 'Krasnopol', rolling: '2S19 Msta-S battery', rockets: 'BM-21 Grad', smoke: '152 mm smoke shells' },
 };
 export const NATION_IDS = ['usa', 'nato', 'ukraine', 'canada', 'poland', 'russia'];

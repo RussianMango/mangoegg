@@ -29,7 +29,7 @@ export function setup(c, id) {
   const p = PLACES[id], defend = c.held[id] === 0, tier = defend ? PLACES[c.threat?.from]?.tier || 1 : p.tier, T = LENGTH[p.kind] || 340, army = c.army.map(u => [...u]);
   for (const r of RESERVE) if (army.filter(u => u[0] === r).length < RESERVE.filter(q => q === r).length && army.length < 3) army.push([r, 0]);
   if (perk(c, 'kestrel')) army.push(['heli', 0, 1]);
-  return { attacker: defend ? 1 : 0, push: defend ? -34 : 34, tickets: [T, defend ? T : Math.round(T * .9)], aid: [1, (defend ? .86 : .66) + .04 * tier], points: [150 + (perk(c, 'selin') ? 80 : 0), 50 + 30 * tier], forces: [army, FOE[tier].map(r => [r, 0])] };
+  return { attacker: defend ? 1 : 0, push: defend ? -34 : 34, tickets: [T, defend ? T : Math.round(T * .9)], aid: [1, (defend ? .86 : .66) + .04 * tier], points: [RULES.startPoints + (perk(c, 'selin') ? 80 : 0), RULES.startPoints * .75 + 50 * tier], forces: [army, FOE[tier].map(r => [r, 0])] };
 }
 // After the shooting: survivors, ground, supplies, then the enemy's turn.
 export function resolve(c, id, sim) {

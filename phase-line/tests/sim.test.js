@@ -1,3 +1,4 @@
+import { begin, setup } from '../js/campaign.js'; import { GUNS } from '../js/data.js'; import { BATTERY, NATION_IDS } from '../js/nations.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim } from '../js/sim.js'; import { think } from '../js/ai.js'; import { findPath } from '../js/path.js';
 import { createMap, mapOf, BASES, N } from '../js/map.js'; import { WORKS, WEAPONS, UNITS } from '../js/data.js'; import { PLACE_IDS } from '../js/places.js';
@@ -105,4 +106,24 @@ test('a destroyed unit counts: strength, losses, and the kill for whoever did it
 });
 test('no comment in the middle of a line swallows the code after it', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../js/', import.meta.url); for (const f of readdirSync(dir)) readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((l, i) => { const m = l.match(/(?<![:'"\/`])\/\/ (.*)/); if (m) assert.ok(!/;\s*$|\+\+|\bthis\.|\bconst \w|=> /.test(m[1]), `${f}:${i + 1} ${m[1].slice(0, 80)}`); });
+});
+
+test('every player starts with 1000 points, alone, in co-op and in the campaign', () => {
+  assert.equal(new Sim({ map }).teams[0].points, 1000);
+  const s = new Sim({ map, players: [{ peer: 'a', name: 'A', nation: 'usa' }, { peer: 'b', name: 'B', nation: 'poland' }] }); s.addPlayer({ peer: 'c', name: 'C', nation: 'usa' }); assert.deepEqual(s.players.map(p => p.points), [1000, 1000, 1000]);
+  assert.equal(setup(begin({ nation: 'usa', enemy: 'russia', seed: 1 }), 'lipova').points[0], 1000);
+});
+
+test('artillery: every kind lands where it should, costs what it says and reloads on its own', () => {
+  for (const id of NATION_IDS) assert.deepEqual(Object.keys(BATTERY[id]).sort(), Object.keys(GUNS).sort());
+  for (const k in GUNS) { const S = GUNS[k], s = new Sim({ map }); s.units = []; s.index(); const P = s.teams[0], had = P.points, land = []; assert.ok(s.command(0, 'strike', [10, 20, k])); assert.equal(P.points, had - S.cost); assert.equal(s.strike(0, k, 0, 0), false); assert.ok(s.ready(P, k === 'mortar' ? 'smoke' : 'mortar'));
+    for (let i = 0; i < (S.delay + S.over + 2) * 10; i++) { s.step(); land.push(...s.events.filter(e => e.t === (S.screen ? 'screen' : 'boom'))); s.events.length = 0; }
+    assert.equal(land.length, S.shells, k); assert.equal(s.strikes.length, 0); for (const e of land) if (S.scatter) assert.ok(Math.hypot(e.x - 10, e.z - 20) <= S.scatter + .01); else assert.ok(Math.abs(e.x - 10) <= S.wide + .01 && e.z <= 20 + S.deep && e.z >= 20 - (S.march || 0) - S.deep);
+    for (let i = 0; i < S.cooldown * 10; i++) s.step(); P.points = 999; assert.ok(s.ready(P, k), k + ' reloads'); }
+  const s = new Sim({ map }); for (const a of [[0, 0], [0, 0, 'toString'], [0, 0, null], [NaN, 0, 'mortar']]) assert.ok(!s.command(0, 'strike', a));
+});
+test('artillery: guided shells kill a parked tank, smoke blocks sight, and old saves still load', () => {
+  const s = new Sim({ map }); s.units = []; s.index(); const t = s.spawn('tank', 1, 0, 20); s.index(); s.strike(0, 'guided', 0, 20); for (let i = 0; i < 90; i++) s.step(); assert.ok(t.hp <= 0, 'tank left with ' + t.hp);
+  const q = new Sim({ map }); q.units = []; q.index(); const had = q.los(-14, 284, 3, -14, 240, 2); q.strike(0, 'smoke', -14, 262); for (let i = 0; i < 80; i++) q.step(); assert.ok(had && !q.los(-14, 284, 3, -14, 240, 2));
+  const old = JSON.parse(JSON.stringify(new Sim({ map }))); old.teams[0].strikeCd = 30; old.teams[1].strikeCd = 0; old.strikes = [{ team: 0, x: 0, z: 0, at: 5, left: 12 }]; const r = new Sim({ map, saved: old }); for (let i = 0; i < 100; i++) r.step(); assert.equal(r.strikes.length, 0); assert.ok(r.ready(r.teams[0], 'barrage'));
 });
