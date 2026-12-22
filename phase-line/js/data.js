@@ -1,0 +1,88 @@
+// All balance numbers live here. Distances are metres, times are seconds,
+// armour and penetration are mm of steel equivalent.
+import { NATIONS } from './nations.js';
+export const WEAPONS = {
+  rifle:   { name: 'Rifles',        kind: 'small',   range: 95,  reload: 0.9, acc: 0.62, dmg: 3.6, pen: 8,   sup: 5,  ammo: 160 },
+  mg:      { name: 'Machine gunner', kind: 'small',  range: 105, reload: 0.9, acc: 0.6,  dmg: 2.9, pen: 9,   sup: 10, ammo: 200 },
+  // The squad's rocket gunner. The last `keep` rounds are saved for armour, the rest may go at infantry too.
+  law:     { name: 'Rocket launcher', kind: 'rocket', range: 78, reload: 8,   acc: 0.62, dmg: 44,  pen: 330, sup: 16, ammo: 6, speed: 85, still: true, antiArmour: true, keep: 3, he: { dmg: 12, radius: 5 } },
+  atgm:    { name: 'Guided missile',kind: 'missile', range: 235, min: 30, reload: 11, acc: 0.86, dmg: 68, pen: 620, sup: 18, ammo: 6, speed: 75, still: true, antiArmour: true },
+  coax:    { name: 'Machine gun',   kind: 'small',   range: 105, reload: 0.7, acc: 0.55, dmg: 3.6, pen: 9,   sup: 8,  ammo: 300 },
+  ac25:    { name: '25 mm cannon',  kind: 'cannon',  range: 140, aa: true, reload: 1.1, acc: 0.62, dmg: 9,   pen: 48,  sup: 9,  ammo: 90, speed: 260, turret: true },
+  ac30:    { name: '30 mm cannon',  kind: 'cannon',  range: 155, aa: true, reload: 1.0, acc: 0.64, dmg: 11,  pen: 66,  sup: 11, ammo: 110, speed: 260, turret: true },
+  gun120:  { name: '120 mm gun',    kind: 'cannon',  range: 190, reload: 5.5, acc: 0.86, dmg: 48,  pen: 480, sup: 24, ammo: 28, speed: 300, turret: true, big: true, he: { dmg: 26, radius: 8 } },
+  hellfire:{ name: 'Air-to-ground missile', kind: 'missile', range: 215, min: 25, reload: 8, acc: 0.86, dmg: 62, pen: 560, sup: 18, ammo: 8, speed: 95, antiArmour: true },
+  fpv:     { name: 'Attack drones', kind: 'drone',   range: 270, min: 25, reload: 15, acc: 0.8, dmg: 44, pen: 270, sup: 24, ammo: 6, speed: 30, still: true, top: true, he: { dmg: 30, radius: 6 } },
+  chain30: { name: '30 mm chain gun', kind: 'cannon', range: 145, reload: 0.9, acc: 0.55, dmg: 9, pen: 40, sup: 11, ammo: 120, speed: 260 },
+  aa35:    { name: 'Twin 35 mm',    kind: 'cannon',  range: 235, reload: 0.7, acc: 0.6, dmg: 7,  pen: 42, sup: 10, ammo: 160, speed: 330, turret: true, aa: true },
+  hmg:     { name: 'Heavy machine gun', kind: 'cannon', range: 130, reload: 0.8, acc: 0.6, dmg: 6.5, pen: 26, sup: 10, ammo: 120, speed: 280, turret: true, aa: true },
+  gau21:   { name: 'Heavy machine gun', kind: 'cannon', range: 140, reload: 0.6, acc: 0.6, dmg: 8, pen: 30, sup: 13, ammo: 200, speed: 280 },
+  tow:     { name: 'Vehicle missile', kind: 'missile', range: 200, min: 30, reload: 14, acc: 0.82, dmg: 60, pen: 560, sup: 16, ammo: 2, speed: 75, still: true, antiArmour: true },
+  refleks: { name: 'Gun-launched missile', kind: 'missile', range: 225, min: 70, reload: 20, acc: 0.8, dmg: 52, pen: 580, sup: 18, ammo: 3, speed: 95, turret: true, antiArmour: true },
+  gun100:  { name: '100 mm gun',    kind: 'cannon',  range: 150, reload: 9, acc: 0.72, dmg: 20, pen: 60, sup: 20, ammo: 14, speed: 180, turret: true, big: true, he: { dmg: 24, radius: 8 } },
+  gun125:  { name: '125 mm gun',    kind: 'cannon',  range: 190, reload: 5.6, acc: 0.84, dmg: 48, pen: 475, sup: 24, ammo: 27, speed: 300, turret: true, big: true, he: { dmg: 27, radius: 8.5 } },
+  aa30:    { name: '30 mm cannon',  kind: 'cannon',  range: 200, reload: 0.75, acc: 0.6, dmg: 7, pen: 44, sup: 10, ammo: 160, speed: 330, turret: true, aa: true },
+  aa23:    { name: 'Quad 23 mm',    kind: 'cannon',  range: 185, reload: 0.5, acc: 0.52, dmg: 6, pen: 30, sup: 12, ammo: 220, speed: 330, turret: true, aa: true },
+  stinger: { name: 'Anti-air missile', kind: 'missile', range: 250, reload: 11, acc: 0.72, dmg: 30, pen: 60, sup: 20, ammo: 4, speed: 130, aa: true, airOnly: true },
+  rbs70:   { name: 'Anti-air missile', kind: 'missile', range: 270, reload: 6.5, acc: 0.82, dmg: 34, pen: 60, sup: 20, ammo: 10, speed: 130, aa: true, airOnly: true, still: true },
+  mortar:  { name: '120 mm mortar', kind: 'indirect',range: 330, min: 60, reload: 5, acc: 1, dmg: 0, pen: 30, sup: 26, ammo: 30, speed: 65, still: true, scatter: 13, he: { dmg: 24, radius: 10 } },
+};
+
+// armour: [front, side, rear]; seats: how many men can ride
+export const UNITS = {
+  rifle:  { name: 'Rifle squad',    short: 'Rifles', sym: 'inf',  move: 'foot',  cost: 60,  men: 8, hp: 96,  speed: 6,  vision: 135, radius: 3.2, armour: [0,0,0], weapons: ['rifle','mg','law'],
+            hint: 'Holds woods and villages. Its rocket gunner ambushes armour.' },
+  at:     { name: 'Missile team',   short: 'Missile', sym: 'at',  move: 'foot',  cost: 95,  men: 4, hp: 48,  speed: 5.4,vision: 165, radius: 2.6, armour: [0,0,0], weapons: ['atgm','rifle'],
+            hint: 'Kills tanks at long range. Must stand still to fire.' },
+  drone:  { name: 'Drone team',     short: 'Drones', sym: 'drone', move: 'foot', cost: 110, men: 3, hp: 36, speed: 5.4, vision: 110, radius: 2.4, armour: [0,0,0], weapons: ['fpv','rifle'],
+            hint: 'Flies attack drones over cover at anything your side can see.' },
+  uav:    { name: 'Spotter drone',  short: 'Spotter', sym: 'uav', move: 'air', alt: 30, cost: 45, hp: 9, speed: 17, vision: 205, radius: 1.6, turn: 3, armour: [0,0,0], weapons: [],
+            hint: 'Hovers over the front and finds targets for drones and artillery.' },
+  recon:  { name: 'Scout car', seats: 4,      short: 'Scout', sym: 'recon', move: 'wheel', cost: 70,  hp: 38,  speed: 17, vision: 225, radius: 3.4, turn: 2.2, armour: [22,14,10], weapons: ['hmg'], smoke: 1,
+            hint: 'Sees furthest. Finds targets for everyone else.' },
+  ifv:    { name: 'Fighting vehicle', seats: 8, short: 'IFV', sym: 'mech',  move: 'track', cost: 145, hp: 64,  speed: 12, vision: 150, radius: 3.9, turn: 1.5, armour: [62,34,22], weapons: ['ac30','coax'], smoke: 2,
+            hint: 'Shreds infantry and light vehicles. Carries one squad.' },
+  tank:   { name: 'Battle tank', seats: 8,    short: 'Tank', sym: 'tank',   move: 'track', cost: 240, hp: 110, speed: 11, vision: 145, radius: 4.3, turn: 1.1, armour: [500,200,75], weapons: ['gun120','coax'], smoke: 2,
+            hint: 'Keep the front towards the enemy. Weak in the side and rear.' },
+  aa:     { name: 'Anti-air vehicle', short: 'Anti-air', sym: 'aa', move: 'track', cost: 120, hp: 50, speed: 12, vision: 185, radius: 3.9, turn: 1.5, armour: [30,20,14], weapons: ['aa35'], smoke: 1,
+            hint: 'Tears helicopters apart and scares off infantry.' },
+  heli:   { name: 'Attack helicopter', short: 'Helicopter', sym: 'heli', move: 'air', alt: 21, cost: 230, hp: 62, speed: 24, vision: 185, radius: 5, turn: 2.2, armour: [7,7,6], weapons: ['hellfire','chain30'], smoke: 1,
+            hint: 'Fast tank hunter. Cannot hold ground, and fears anti-air.' },
+  mortar: { name: 'Mortar carrier', short: 'Mortar', sym: 'mortar', move: 'track', cost: 135, hp: 44, speed: 11, vision: 100, radius: 3.8, turn: 1.5, armour: [26,16,12], weapons: ['mortar'], smoke: 1,
+            hint: 'Fires over hills at anything your side can see.' },
+  truck:  { name: 'Supply truck', seats: 16,   short: 'Supply', sym: 'supply', move: 'wheel', cost: 70, hp: 28, speed: 14, vision: 85, radius: 3.6, turn: 1.8, armour: [4,4,4], weapons: [], supply: 400,
+            hint: 'Rearms and repairs units parked nearby, and carries the material for trenches and bunkers.' },
+};
+
+export const RULES = {
+  dt: 0.1, cap: 22, tickets: 500, startPoints: 260,
+  baseIncome: 2.4, objIncome: 0.6, landIncome: 2.2, bleed: 0.16, landBleed: 3.2, arrive: 5,
+  strike: { cost: 120, cooldown: 45, delay: 8, shells: 12, over: 6, scatter: 26, dmg: 42, radius: 10, pen: 90 },
+  coop: { max: 4, income: 0.7, extraCap: 6, capMax: 34, start: ['tank', 'ifv', 'rifle'], join: ['tank', 'rifle'] }, // each co-op player's share
+  start: ['tank', 'ifv', 'recon', 'rifle', 'rifle', 'truck'],
+  giveWay: { side: 7.5, ahead: 9, seconds: 1.9, wait: 2 }, // how far infantry clear a vehicle's path, how early, and how long before they return
+  react: { leash: 100, help: 55, retreat: 38 }, // how far units chase an attacker, how near friends must be to join in, how far they fall back
+  hide: { seconds: 18, linger: 60, near: 15, scout: 34, aim: 1.2, shock: 1.5 }, // firing time that gives a hidden unit away, ticks a shot counts for, how close it is found on foot and by scouts, ambush bonus
+  build: { reach: 60, max: 24 },
+  digTime: 14, supplyRadius: 42, baseRadius: 62,
+};
+// Field works. A supply truck within RULES.build.reach is all they need: the material comes off its load.
+// w and d are the footprint in metres, time is seconds of work, hp is how much shelling it stands (none: it cannot be knocked out).
+export const WORKS = {
+  trench: { name: 'Trench',        cost: 70,  time: 14, w: 26, d: 5,  hint: 'Two teams fight from it. Best cover against shells.' },
+  bags:   { name: 'Sandbags',      cost: 35,  time: 6,  w: 14, d: 3,  hp: 90,  hint: 'Quick cover for one squad.' },
+  bunker: { name: 'Bunker',        cost: 130, time: 22, w: 9,  d: 7,  hp: 320, hint: 'One squad behind logs and earth. Very hard to dig out.' },
+  berm:   { name: 'Tank position', cost: 60,  time: 12, w: 9,  d: 10, hp: 260, hint: 'Earth bank for one vehicle. Much harder to hit from the front.' },
+  traps:  { name: 'Tank traps',    cost: 50,  time: 8,  w: 18, d: 3,  hp: 150, hint: 'No vehicle gets through. Men can.' },
+};
+export const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.35 };
+
+// Every nation's version of every role becomes a unit of its own, e.g. UNITS['usa.tank'].
+for (const [k, u] of Object.entries(UNITS)) u.role = k;
+for (const [id, n] of Object.entries(NATIONS)) for (const role of Object.keys(n.units)) { const o = n.units[role]; UNITS[`${id}.${role}`] = { ...UNITS[role], short: o.tag, ...o, role, nation: id }; }
+export const unitKey = (role, nation) => UNITS[`${nation}.${role}`] ? `${nation}.${role}` : role;
+export const armName = (unit, w) => unit.arms?.[w] || WEAPONS[w].name;
+
+// Experience: units that survive a campaign battle remember what they have destroyed.
+export const rank = kills => kills >= 9 ? 3 : kills >= 5 ? 2 : kills >= 2 ? 1 : 0;
+export const RANKS = ['Fresh', 'Tested', 'Veteran', 'Elite'];

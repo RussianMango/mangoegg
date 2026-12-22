@@ -1,0 +1,35 @@
+# Phase Line
+
+A 3D real-time strategy war game in the browser. Push the front line; your strength drains when the enemy holds more ground.
+
+- `npm start`, then open http://localhost:8080
+- `npm test` runs the rules and computer-against-computer battles without graphics
+
+## Online play
+
+The host gets a six-letter code and an invite link. PeerJS's free public server introduces the players, then their browsers connect directly to each other (or through PeerJS's relay when a network blocks that). Nothing needs hosting beyond these files.
+
+## How it plays
+
+- **Campaign**: capture towns one by one. Survivors carry over, and progress is kept in the browser.
+- **Cover**: units in trees, bushes and houses are hidden until they fire from one spot for about 20 seconds, or an enemy walks right up.
+- **Building**: near a supply truck, build trenches, sandbags, bunkers, tank positions and tank traps from its load.
+- **Riding**: infantry ride in fighting vehicles, trucks, tanks and transport helicopters, and jump off under fire.
+
+| File | What it does |
+| --- | --- |
+| `js/data.js` | Every role, weapon and balance number |
+| `js/nations.js` | The six armies and their real equipment |
+| `js/net.js` | Online co-op: the host runs the battle, friends send orders |
+| `js/places.js` | The 13 battlefields and how they connect |
+| `js/campaign.js`, `js/theatre.js` | The campaign rules, and the campaign map screen |
+| `js/peer.js`, `lib/` | Direct online play on ordinary websites, through PeerJS |
+| `js/map.js` | Builds a battlefield's ground, roads, houses and cover |
+| `js/sim.js`, `js/path.js` | The battle rules and pathfinding, no graphics |
+| `js/ai.js` | The computer commander |
+| `js/models.js`, `js/world.js`, `js/units.js`, `js/fx.js` | Models, landscape, units, effects |
+| `js/works.js` | Trenches, sandbags, bunkers and other things you build |
+| `js/ruin.js` | Craters, broken houses, felled trees, blood |
+| `js/atmos.js` | Horizon fires, mist, ash, birds |
+| `js/hud.js`, `js/flags.js`, `js/main.js` | Command screen, flags, input and camera |
+| `js/synth.js`, `js/audio.js` | Builds every sound from noise, then places it in the world |
