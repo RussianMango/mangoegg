@@ -2357,6 +2357,7 @@ function frame() {
   if (shakeAmt > 0.001) { const sh = shakeAmt * settings.shake; camera.position.x += (Math.random() - 0.5) * sh * 0.6; camera.position.y += (Math.random() - 0.5) * sh * 0.4; shakeAmt *= Math.exp(-dt * 9); }
   if (cut) { const l = cut.lines[cut.i]; cut.shown = Math.min(l.text.length, cut.shown + dt * TEXT_SPEED[settings.textSpeed || 'normal'] * 0.9); const tx = l.text.slice(0, Math.floor(cut.shown)); if ($('cuttext').textContent !== tx) $('cuttext').textContent = tx; }
 
+  questHud();
   if (!loading.on || (loadTick = (loadTick + 1) % 3) === 0) composer.render(dt); // no need for every frame behind a loading screen
   arrows();
   requestAnimationFrame(frame);
