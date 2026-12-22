@@ -137,9 +137,14 @@ export function createMap(id = 'stonebridge') {
   const nearest = (l, x, z) => { let s = 0, d = 1e9; for (let q = 0; q <= l.len; q += .5) { const p = along(l, q), e = Math.hypot(p.x - x, p.z - z); if (e < d) { d = e; s = q; } } return { s, d }; };
   const width = men => men * 1.55 + 2.5;
   // ---- field works built during a battle: they change the ground, the cover and where vehicles can go
+  const virgin = { forest: forest.slice(), built: built.slice(), foot: cost.foot.slice(), wheel: cost.wheel.slice(), track: cost.track.slice() };
   const plain = { trench: trench.slice(), wheel: cost.wheel.slice(), track: cost.track.slice(), runs: runs.length }, extra = new Map();
   const lay = (w, u, v) => { const c = Math.cos(w.a), s = Math.sin(w.a); return [w.x + v * c - u * s, w.z + v * s + u * c]; }; // u runs along the front, v towards the enemy
   const digLine = w => { const r = []; for (let i = 0; i <= 8; i++) r.push(lay(w, (i / 8 - .5) * 25, [0, 0, 1.3, 1.3, 0, -1.1, -1.1, 0, 0][i])); r.face = [Math.cos(w.a), Math.sin(w.a)]; return r; };
+  // Lasting damage: a wood shot to pieces hides nobody and lets vehicles through, a house brought down can be seen over. The field works must be laid again afterwards.
+  function harm(S) { forest.set(virgin.forest); built.set(virgin.built); cost.foot.set(virgin.foot); plain.wheel.set(virgin.wheel); plain.track.set(virgin.track); if (!S) return;
+    const n = N / 2; S.t.forEach((l, q) => { if (l < 3) return; const i = q % n * 2, j = (q / n | 0) * 2; for (const k of [j * N + i, j * N + i + 1, (j + 1) * N + i, (j + 1) * N + i + 1]) if (virgin.forest[k]) { forest[k] = 0; if (cost.foot[k]) { cost.foot[k] = 1.15; plain.wheel[k] = 2.4; plain.track[k] = 1.3; } } });
+    buildings.forEach((b, q) => { if (!(S.h[q] > 75)) return; const c = Math.cos(b.a), s = Math.sin(b.a), r = Math.hypot(b.w, b.d) / 2 + 2, at = v => Math.floor((v + HALF) / CELL); for (let j = at(b.z - r); j <= at(b.z + r); j++) for (let i = at(b.x - r); i <= at(b.x + r); i++) { const k = j * N + i, dx = cx(i) - b.x, dz = cx(j) - b.z; if (built[k] && Math.abs(dx * c - dz * s) < b.w / 2 + .8 && Math.abs(dx * s + dz * c) < b.d / 2 + .8) built[k] = Math.min(built[k], 2.6); } }); }
   function works(list) { trench.set(plain.trench); cost.wheel.set(plain.wheel); cost.track.set(plain.track); runs.length = plain.runs; extra.clear();
     for (const w of list) { if (w.t < 1) continue; if (w.k === 'trench') { const r = digLine(w); runs.push(r); extra.set(w.id, { k: 'trench', l: line(r), w }); for (let i = 1; i < r.length; i++) for (let q = 0; q <= 4; q++) { const k = cell(lerp(r[i - 1][0], r[i][0], q / 4), lerp(r[i - 1][1], r[i][1], q / 4)); if (!trench[k]) { trench[k] = 1; if (cost.wheel[k]) cost.wheel[k] += 3; if (cost.track[k]) cost.track[k] += 1; } } }
       else if (w.k === 'bags' || w.k === 'bunker') { const h = w.k === 'bags' ? 6.4 : 3.5, v = w.k === 'bags' ? -1.15 : .9; extra.set(w.id, { k: w.k, l: line([lay(w, -h, v), lay(w, h, v)]), w }); }
@@ -166,5 +171,5 @@ export function createMap(id = 'stonebridge') {
     for (let m = 0; m < men; m++) { if (def.k === 'wood') { const a = m * 2.4 + def.x, r = 1.6 + 4.6 * Math.sqrt(m / men); out.push([def.x + Math.cos(a) * r, def.z + Math.sin(a) * r, def.a + (hash(m, 3) - .5) * .9]); }
       else { const p = along(l, def.s + (m - (men - 1) / 2) * gap); out.push([p.x, p.z, Math.atan2(p.nz * def.sg, p.nx * def.sg)]); } } return out; }
 
-  return { id: place.id, place, land: L, front, bridges, riverZ, riverDist, fieldAt, objectives: OBJECTIVES, trenches: TRENCHES, defence, spots, works, unfit, lay, thicket, runs, trenchDist, trenchDepth, brush, ground, surface, height, roads, buildings, forest, road, built, urban, water, trench, cost, cell, onBridge };
+  return { id: place.id, place, land: L, front, bridges, riverZ, riverDist, fieldAt, objectives: OBJECTIVES, trenches: TRENCHES, defence, spots, works, harm, unfit, lay, thicket, runs, trenchDist, trenchDepth, brush, ground, surface, height, roads, buildings, forest, road, built, urban, water, trench, cost, cell, onBridge };
 }

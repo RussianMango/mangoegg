@@ -1,7 +1,7 @@
 // Field works on the ground: trenches, sandbags, bunkers, earth banks and tank traps, shown going up as they are built.
 import * as THREE from 'three';
 import { WORKS } from './data.js'; import { Kit } from './models.js'; import { rng } from './map.js'; import { digTrenches } from './world.js';
-const BAG = ['#a08c66', '#94815d', '#ab976f'], LOG = ['#6b563c', '#5d4a34', '#75603f'], TOP = { trench: .7, bags: 1.1, bunker: 2.9, berm: 1.9, traps: 1.7 };
+const BAG = ['#a08c66', '#94815d', '#ab976f'], LOG = ['#6b563c', '#5d4a34', '#75603f'], TOP = { trench: .7, bags: 1.1, bunker: 2.9, berm: 1.9, traps: 1.7, mines: .9, wire: 1.2 };
 // Everything is placed in the work's own frame: u along the front, v towards the enemy, h above the ground there.
 function shape(w, ground, lay) { const k = new Kit(), R = rng(w.id * 71 + 5), put = (sv, sh, su, u, v, h, col, rot = [0, 0, 0]) => { const [x, z] = lay(w, u, v); k.box(sv, sh, su, x, ground(x, z) + h, z, col, { rot: [rot[0], rot[1] - w.a, rot[2]] }); }, bank = (u, v, len, high, turn = 0) => { const [x, z] = lay(w, u, v); k.side([[-2.3, -.6], [2.1, -.6], [.7, high], [-.5, high]], len, 0, '#565039', { at: [x, ground(x, z), z], rot: [0, turn - w.a, 0] }); k.side([[-1.5, 0], [1.4, 0], [.5, high + .12], [-.3, high + .12]], len * .9, 0, '#666141', { at: [x, ground(x, z), z], rot: [0, turn - w.a, 0] }); };
   const row = (u0, u1, v, h0, n) => { for (let l = 0; l < n; l++) for (let u = u0 + (l % 2) * .55; u <= u1; u += 1.12) put(.62, .3, 1.08, u, v - l * .05 + (R() - .5) * .08, h0 + .14 + l * .28, BAG[R() * 3 | 0], [(R() - .5) * .1, (R() - .5) * .14, 0]); };
@@ -12,6 +12,8 @@ function shape(w, ground, lay) { const k = new Kit(), R = rng(w.id * 71 + 5), pu
   if (w.k === 'berm') { bank(0, 4.4, 9.6, 1.75); for (const s of [-1, 1]) bank(s * 4.4, .6, 7, 1.25, -s * Math.PI / 2); row(-3.4, 3.4, 4.3, 1.75, 1); }
   if (w.k === 'traps') for (let i = 0; i < 6; i++) { const u = -7.6 + i * 3.05, a = R() * 3, v = (i % 2 - .5) * 1.3; for (const r of [[a, 0, .8], [a + 2, 0, .8], [a + 4, .6, .8]]) put(.24, 2.7, .24, u, v, .75, '#6b4a38', r); }
   if (w.k === 'traps') for (let u = -9; u <= 9; u += .5) put(.05, .05, .75, u, -2 + Math.sin(u * 9) * .3, .35 + Math.abs(Math.sin(u * 5)) * .55, '#8b8d8c', [Math.sin(u * 7) * 1.4, u, Math.cos(u * 4)]);
+  if (w.k === 'mines') { for (let i = 0; i < 11; i++) { const u = -6.9 + i * 1.38, v = [-2.6, 1.9, -.4, 2.9, -1.8, .8, -3, 2.3, -.8, 3.1, -2.1][i], [x, z] = lay(w, u, v), y = ground(x, z); k.cyl(.62, .1, x, y + .03, z, '#5d5136', { seg: 9 }); k.cyl(.4, .16, x, y + .08, z, '#3f4433', { seg: 9 }); k.cyl(.12, .1, x, y + .18, z, '#24261f', { seg: 6 }); } for (const u of [-7.6, 0, 7.6]) { put(.07, 1.1, .07, u, -4, .5, '#8a7a5a'); put(.05, .42, .6, u, -3.95, .95, '#c8352a'); put(.06, .12, .3, u, -3.9, .97, '#f1ead8'); } for (let u = -7.4; u < 7.5; u += .8) put(.03, .04, .82, u + .4, -4, .74, '#d9cfa8'); }
+  if (w.k === 'wire') { for (let u = -9.6; u <= 9.7; u += 3.2) for (const v of [-.8, .8]) put(.1, 1.2, .1, u, v, .5, LOG[(u + 20 | 0) % 3], [v * .15, 0, 0]); for (let i = 0; i < 74; i++) { const u = -9.7 + i * .265, a = i * 1.05; for (const v of [-.45, .45]) put(.045, .045, .5, u, v + Math.cos(a) * .4, .48 + Math.sin(a) * .4, '#9a9c98', [a, 1.2, 0]); } for (const v of [-.8, .8]) for (const h of [.35, .85]) put(.035, .035, 19.2, 0, v, h, '#8b8d8c'); }
   return k.done(); }
 
 export class Works {

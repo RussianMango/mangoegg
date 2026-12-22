@@ -2,7 +2,7 @@
 // the same seed and orders always give the same battle, and state saves to JSON.
 import { UNITS, WEAPONS, WORKS, GUNS, RULES, DIFFICULTY, unitKey } from './data.js';
 import { mapOf, BASES, HALF, CELL, N, clamp, lerp, rng } from './map.js';
-import { findPath, nearestOpen } from './path.js';
+import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound } from './scars.js'; import { fortify, unfit } from './forts.js';
 
 export const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -14,24 +14,35 @@ export const LAND_N = 40, LAND_CELL = 16; // who holds each patch of ground: 1 i
 export class Sim {
   constructor({ seed = 7, difficulty = 'normal', map, saved, players = [], nations = ['nato', 'russia'], setup = null } = {}) {
     map ??= mapOf(saved?.place); this.map = map; this.events = [];
-    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.rand = rng(rand); for (const P of [...this.teams, ...this.players]) if (typeof P.strikeCd !== 'object') P.strikeCd = {}; for (const k of this.strikes) { k.k ??= 'barrage'; k.fall ??= []; } } /* older saves had one kind of artillery */
+    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.prep ??= null; this.began ??= 0; this.grind ??= 0; this.scars = unpack(map, s.scars); map.harm(this.scars); this.rand = rng(rand); for (const P of [...this.teams, ...this.players]) if (typeof P.strikeCd !== 'object') P.strikeCd = {}; for (const k of this.strikes) { k.k ??= 'barrage'; k.fall ??= []; } } /* older saves had one kind of artillery */
     else {
-      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], strikes: [], wrecks: [], works: [], winner: null, players: players.map(p => ({ ...p, points: setup?.points?.[0] ?? RULES.startPoints, strikeCd: {}, ack: 0 })) });
-      this.rand = rng(seed); map.works([]);
+      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], strikes: [], wrecks: [], works: [], prep: Q.prep ?? null, began: 0, grind: Q.grind || 0, push: Q.push || 0, scars: unpack(map, Q.scars), winner: null, players: players.map(p => ({ ...p, points: setup?.points?.[0] ?? RULES.startPoints, strikeCd: {}, ack: 0 })) });
+      this.rand = rng(seed); map.harm(this.scars); map.works([]);
       this.land = Array.from({ length: LAND_N ** 2 }, (_, k) => (k / LAND_N | 0) * LAND_CELL - HALF + 8 > map.front((k % LAND_N) * LAND_CELL - HALF + 8) + (Q.push || 0) ? 1 : -1);
-      this.objectives = map.objectives.map(o => { const back = Q.attacker != null && Math.abs(o.z - map.front(o.x)) > 55 ? (o.z > 0 ? 0 : 1) : -1; return { ...o, owner: back, prog: back < 0 ? 0 : back ? -100 : 100 }; });
+      this.objectives = map.objectives.map(o => { const back = Q.attacker != null && Math.abs(o.z - map.front(o.x)) > 55 ? (o.z > 0 ? 0 : 1) : Q.attacker === 1 ? 0 : -1; return { ...o, owner: back, prog: back < 0 ? 0 : back ? -100 : 100 }; });
       this.teams = [0, 1].map(t => ({ points: (Q.points?.[t] ?? (t ? RULES.foePoints : RULES.startPoints)) * (t && players.length > 1 ? players.length * .625 : 1), tickets: this.full[t], strikeCd: {}, queue: [], kills: 0, losses: 0, ai: null }));
-      // Each side's opening force: the standard one, or whatever a campaign brings. [role, player, experience]
+      this.inherit(Q); // Each side's opening force: the standard one, or whatever a campaign brings. [role, player, experience]
       const n = players.length, std = n > 1 ? players.flatMap((_, p) => [...RULES.coop.start, 'truck'].map(k => [k, p])) : RULES.start.map(k => [k, 0]);
       for (const t of [0, 1]) { const list = Q.forces?.[t]?.map(([k, vet, loan], i) => [k, n > 1 && !t ? i % n : 0, vet, loan]) || std, keep = Q.attacker === 1 - t ? this.objectives.filter(o => o.owner !== 1 - t).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)) : []; let g = 0;
         list.forEach(([k, p, vet, loan], i) => { const s = t ? -1 : 1, dug = keep.length && ['rifle', 'at', 'aa'].includes(k) && g < keep.length * 2 ? keep[g++ % keep.length] : null, u = this.spawn(k, t, dug ? dug.x + (g % 2 ? 7 : -7) : BASES[t].x + (i % 6 - Math.min(5, list.length - 1) / 2) * 13 * s, dug ? dug.z + 6 * s : BASES[t].z - (14 - (i / 6 | 0) * 14) * s, t ? 0 : p); if (vet) u.vet = vet; if (loan) u.loan = 1; }); }
     }
-    this.index(); map.works(this.works);
+    this.index(); map.works(this.works); map.holder = this;
   }
-  toJSON() { const { map, events, byId, rand, ...s } = this; return { ...s, rand: rand.s }; }
+  // Maps are shared. Whichever battle is running puts its own damage and field works on the ground.
+  hold() { if (this.map.holder === this) return; this.map.harm(this.scars); this.map.works(this.works); this.map.holder = this; }
+  toJSON() { const { map, events, byId, rand, scars, ...s } = this; return { ...s, scars: { ...pack(scars), exact: scars.h, n: scars.n }, rand: rand.s }; }
+  // What earlier battles left here: burnt-out hulls and field works. A position serves whoever's side of the line it stands on.
+  inherit(Q) { for (const [type, x, z, a, ta] of Q.wrecks || []) if (UNITS[type]) this.wrecks.push({ id: this.nextId++, type, x, z, a, ta, old: 1, r: UNITS[type].radius * .8 });
+    const add = (k, x, z, a, hp, left) => { const team = z > this.line(x) ? 0 : 1; if ((Math.sin(a) < 0) !== (team === 0)) a += Math.PI; this.works.push({ id: this.nextId++, k, x, z, a, team, owner: 0, t: 1, ...(WORKS[k].hp && { hp: hp || WORKS[k].hp }), ...(WORKS[k].charges && { left: left || WORKS[k].charges }) }); };
+    for (const [k, x, z, a, hp, left] of Q.works || []) if (WORKS[k] && !this.works.some(w => Math.hypot(w.x - x, w.z - z) < 3)) add(k, x, z, a, hp, left);
+    this.map.works(this.works); if (Q.fort) { fortify(this.map, this.works, Q.fort, this.objectives.filter(o => o.owner === 0), 0, 77 + Q.fort, (k, x, z, a) => { add(k, x, z, a); this.map.works(this.works); }); } }
+  // The front as it stood when the battle began. Until the invasion starts, everyone stays on their own side of it.
+  line(x) { return this.map.front(x) + (this.push || 0); }
+  march() { if (this.prep == null) return; this.prep = null; this.began = this.tick; for (const w of this.works) { if (w.t < 1) { w.t = 1; delete w.busy; } delete w.now; } this.map.works(this.works); for (const u of this.units) if (u.team === 0) u.dug = 1; this.emit('march', {}); }
+  undo() { const i = this.prep == null ? -1 : this.works.findLastIndex(w => w.now); if (i < 0) return false; this.prep += WORKS[this.works[i].k].cost; const [w] = this.works.splice(i, 1); for (const u of this.units) if (u.def?.w === w.id) u.def = null; this.map.works(this.works); return true; }
   index() { this.byId = new Map(this.units.map(u => [u.id, u])); }
   emit(t, d) { this.events.push({ t, ...d }); }
-  get time() { return this.tick * DT; }
+  get time() { return (this.tick - (this.began || 0)) * DT; }
 
   nationOf(team, owner) { return (team === 0 && this.players[owner]?.nation) || this.nations[team]; }
   spawn(type, team, x, z, owner = 0) {
@@ -84,13 +95,13 @@ export class Sim {
   dropPlayer(i) { const p = this.players[i], to = this.players.findIndex((q, j) => j !== i && !q.gone); if (!p || p.gone || to < 0) return; p.gone = true; this.players[to].points += p.points; p.points = 0; for (const u of [...this.units, ...this.teams[0].queue]) if (u.owner === i && (u.team ?? 0) === 0) u.owner = to; }
   // Orders from a player, possibly over the network: only known commands with sane values get through.
   command(player, name, a) { const num = v => typeof v === 'number' && Number.isFinite(v), own = this.players.length ? player : null, ids = Array.isArray(a?.[0]) ? a[0].filter(num).slice(0, 40) : [];
-    if (name === 'order') { const o = a[1]; if (!o || !['move', 'amove', 'reverse', 'attack', 'stop', 'mount'].includes(o.type)) return false; if (o.type === 'attack' || o.type === 'mount' ? !num(o.target) : o.type !== 'stop' && !(num(o.x) && num(o.z))) return false; const x = clamp(o.x ?? 0, -HALF, HALF), z = clamp(o.z ?? 0, -HALF, HALF); this.order(0, ids, { type: o.type, x, z, target: o.target, queue: !!o.queue, face: num(o.face) ? o.face : undefined }, own); return true; }
-    if (name === 'dismount') { this.dismount(0, ids, own); return true; } if (name === 'hold') { this.setHold(0, ids, !!a[1], own); return true; } if (name === 'smoke') { this.popSmoke(0, ids, own); return true; }
+    if (name === 'order') { const o = a[1]; if (!o || !['move', 'amove', 'reverse', 'attack', 'stop', 'mount'].includes(o.type)) return false; if (o.type === 'attack' || o.type === 'mount' ? !num(o.target) : o.type !== 'stop' && !(num(o.x) && num(o.z))) return false; const x = clamp(o.x ?? 0, -HALF, HALF), z = clamp(o.z ?? 0, this.prep == null ? -HALF : this.line(x) + RULES.prep.margin, HALF); this.order(0, ids, { type: o.type, x, z, target: o.target, queue: !!o.queue, face: num(o.face) ? o.face : undefined }, own); return true; }
+    if (name === 'dismount') { this.dismount(0, ids, own); return true; } if (name === 'hold') { this.setHold(0, ids, !!a[1], own); return true; } if (name === 'smoke') { if (this.prep == null) this.popSmoke(0, ids, own); return true; } if (name === 'undo') return this.undo();
     if (name === 'build') return num(a[1]) && num(a[2]) && num(a[3]) && this.build(0, String(a[0]), clamp(a[1], -HALF, HALF), clamp(a[2], -HALF, HALF), a[3], player || 0); if (name === 'buy') return Object.hasOwn(UNITS, a[0]) && this.buy(0, a[0], own); if (name === 'strike') return num(a[0]) && num(a[1]) && typeof a[2] === 'string' && this.strike(0, a[2], clamp(a[0], -HALF, HALF), clamp(a[1], -HALF, HALF), own); return false; }
   buy(team, type, owner) { const T = this.teams[team], P = this.purse(team, owner), key = unitKey(UNITS[type]?.role || type, this.nationOf(team, owner ?? 0)), d = UNITS[key]; if (!d || P.points < d.cost || this.count(team, owner) >= this.cap(owner)) return false;
     P.points -= d.cost; T.queue.push({ type: key, owner: owner ?? 0, at: this.tick + RULES.arrive / DT }); return true; }
   // Artillery. `ready` says whether a kind can be paid for and has reloaded.
-  ready(P, k) { return Object.hasOwn(GUNS, k) && P.points >= GUNS[k].cost && !(P.strikeCd[k] > 0); }
+  ready(P, k) { return this.prep == null && Object.hasOwn(GUNS, k) && P.points >= GUNS[k].cost && !(P.strikeCd[k] > 0); }
   strike(team, k, x, z, owner) { const P = this.purse(team, owner); if (!this.ready(P, k)) return false; const S = GUNS[k];
     P.points -= S.cost; P.strikeCd[k] = S.cooldown; this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [] }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
   // Shells are aimed one at a time and seen falling for a moment before they land.
@@ -179,12 +190,11 @@ export class Sim {
 
   // ---- field works -------------------------------------------------------
   // The nearest supply truck that could build here, and what stands in the way if anything does.
-  site(team, k, x, z, a, own) { const W = WORKS[k], reach = this.units.filter(u => u.team === team && role(u) === 'truck' && u.hp > 0 && !u.broken && Math.hypot(u.x - x, u.z - z) < RULES.build.reach).sort((p, q) => q.supply - p.supply); if (!reach.length) return { why: 'Bring a supply truck closer' }; if (reach[0].supply < W.cost) return { why: 'The truck is out of material' };
-    if (this.works.filter(w => w.team === team).length >= RULES.build.max) return { why: 'No more positions can be built' }; const no = this.map.unfit(k, W, x, z, a); if (no) return { why: no }; if (k === 'traps' && this.map.bridges.some(b => Math.abs(b.x - x) < 34 && Math.abs(b.z - z) < b.hl + 34)) return { why: 'Too close to a bridge' };
-    const ends = (w, f) => [-.5, -.25, 0, .25, .5].map(q => this.map.lay(w, q * f.w, 0)); for (const w of this.works) if (Math.hypot(w.x - x, w.z - z) < 30 && ends(w, WORKS[w.k]).some(p => ends({ x, z, a }, W).some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < (W.d + WORKS[w.k].d) / 2 + 1))) return { why: 'Too close to another position' };
+  site(team, k, x, z, a, own) { const W = WORKS[k], eve = this.prep != null && team === 0; if (eve) { if (z < this.line(x) + 4) return { why: 'Behind your own lines only' }; if (this.prep < W.cost) return { why: 'Out of materials' }; } const reach = eve ? [this] : this.units.filter(u => u.team === team && role(u) === 'truck' && u.hp > 0 && !u.broken && Math.hypot(u.x - x, u.z - z) < RULES.build.reach).sort((p, q) => q.supply - p.supply); if (!reach.length) return { why: 'Bring a supply truck closer' }; if (!eve && reach[0].supply < W.cost) return { why: 'The truck is out of material' };
+    if (this.works.filter(w => w.team === team).length >= RULES.build.max) return { why: 'No more positions can be built' }; const no = unfit(this.map, this.works, k, x, z, a); if (no) return { why: no };
     return { truck: reach[0] }; }
-  build(team, k, x, z, a, owner = 0) { if (!Object.hasOwn(WORKS, k)) return false; const s = this.site(team, k, x, z, a), W = WORKS[k]; if (!s.truck) return false; s.truck.supply -= W.cost; this.works.push({ id: this.nextId++, k, x, z, a, team, owner, t: 0, ...(W.hp && { hp: W.hp }) }); this.emit('dig', { x, z, k, team }); return true; }
-  construct() { for (const w of this.works) { if (w.t >= 1) continue; w.busy = this.units.some(u => u.team === w.team && role(u) === 'truck' && !u.broken && Math.hypot(u.x - w.x, u.z - w.z) < RULES.build.reach + 6); if (!w.busy) continue; w.t = Math.min(1, w.t + 1 / WORKS[w.k].time); if (w.t > .999) { w.t = 1; delete w.busy; this.map.works(this.works); this.emit('built', { id: w.id, k: w.k, x: w.x, z: w.z, team: w.team }); for (const u of this.units) if (UNITS[u.type].move !== 'foot') u.path = null; } } }
+  build(team, k, x, z, a, owner = 0) { if (!Object.hasOwn(WORKS, k)) return false; const s = this.site(team, k, x, z, a), W = WORKS[k]; if (!s.truck) return false; const eve = s.truck === this; if (eve) this.prep -= W.cost; else s.truck.supply -= W.cost; this.works.push({ id: this.nextId++, k, x, z, a, team, owner, t: 0, ...(eve && { now: 1 }), ...(W.hp && { hp: W.hp }), ...(W.charges && { left: W.charges }) }); this.emit('dig', { x, z, k, team }); return true; }
+  construct() { for (const w of this.works) { if (w.t >= 1) continue; const eve = this.prep != null; w.busy = eve || this.units.some(u => u.team === w.team && role(u) === 'truck' && !u.broken && Math.hypot(u.x - w.x, u.z - w.z) < RULES.build.reach + 6); if (!w.busy) continue; w.t = Math.min(1, w.t + (eve ? RULES.prep.quick : 1) / WORKS[w.k].time); if (w.t > .999) { w.t = 1; delete w.busy; this.map.works(this.works); this.emit('built', { id: w.id, k: w.k, x: w.x, z: w.z, team: w.team }); for (const u of this.units) if (UNITS[u.type].move !== 'foot') u.path = null; } } }
   raze() { for (const w of this.works) if (w.hp <= 0) { this.emit('razed', { k: w.k, x: w.x, z: w.z, team: w.team }); for (const u of this.units) if (u.def?.w === w.id) u.def = null; } this.works = this.works.filter(w => !(w.hp <= 0)); this.map.works(this.works); }
 
   // ---- harm --------------------------------------------------------------
@@ -204,8 +214,14 @@ export class Sim {
       if (UNITS[t.type].move === 'foot') this.hurt(t, he.dmg * f * (1 - this.cover(t) * .8), by);
       else this.hurt(t, he.dmg * f * this.penChance(pen, UNITS[t.type].armour[2]) * (this.banked(t, x, z) ? .5 : 1), by); }
     for (const w of this.works) if (w.hp != null) { const d = Math.hypot(w.x - x, w.z - z) - 3; if (d < he.radius) w.hp -= he.dmg * (1 - .7 * Math.max(0, d) / he.radius); } if (this.works.some(w => w.hp <= 0)) this.raze();
-    this.emit('boom', { x, z, r: he.radius });
+    this.emit('boom', { x, z, r: he.radius }); this.mark(x, z, he.radius);
   }
+  // Remembers what a shell has done to the houses and woods.
+  mark(x, z, r) { if (wound(this.map, this.scars, x, z, r)) { this.map.harm(this.scars); this.map.works(this.works); } }
+  // Mines go off once under each unit that strays in. Wire holds up men, and vehicles roll it flat.
+  snares() { let gone = false; for (const w of this.works) { if (w.t < 1 || w.k !== 'mines' && w.k !== 'wire') continue; const W = WORKS[w.k], c = Math.cos(w.a), s = Math.sin(w.a); for (const u of this.units) { if (alt(u) || u.in || u.hp <= 0 || u.team === w.team && w.k === 'mines') continue; const dx = u.x - w.x, dz = u.z - w.z; if (Math.abs(dx) > 16 || Math.abs(dz) > 16) continue; const foot = UNITS[u.type].move === 'foot'; if (Math.abs(dx * c + dz * s) > W.d / 2 + 1 || Math.abs(dz * c - dx * s) > W.w / 2 + 1) continue;
+      if (w.k === 'wire') { if (foot) u.held = this.tick + 6; else if (u.moving) { w.hp = 0; gone = true; } continue; }
+      if (!u.moving || u.mine === w.id || !(w.left > 0)) continue; u.mine = w.id; w.left--; u.speed = 0; this.hurt(u, UNITS[u.type].hp * (foot ? .38 : UNITS[u.type].armour[0] > 60 ? .42 : .6), 0); this.suppress(u, 60); this.emit('boom', { x: u.x, z: u.z, r: 4.5 }); this.mark(u.x, u.z, 4.5); if (!w.left) { w.hp = 0; gone = true; } } } if (gone) this.raze(); }
   fire(u, s, w, t, d) {
     if (UNITS[t.type].seats && w.kind !== 'indirect') { const g = this.riders(t); if (g.length) { t.hit = { at: this.tick, by: u.id, remote: w.kind === 'drone', x: u.x, z: u.z }; this.unload(t, true); } } // shot at: everybody out
     s.ammo--; s.cd = w.reload * lerp(.88, 1.12, this.rand()) * (1 + u.sup / 160); u.fired = this.tick;
@@ -260,7 +276,7 @@ export class Sim {
           want = alt(u) ? D.speed : D.speed * (this.map.road[k] ? (D.move === 'wheel' ? 1.35 : 1.15) : D.move === 'wheel' ? .75 : 1) * (this.map.forest[k] ? .7 : 1) * clamp(1 - sl * 1.3, .5, 1.1) * (reverse ? .55 : 1);
           if (foot) want *= u.broken ? 1.2 : u.sup > 50 ? .35 : 1; if (last && !foot) want = Math.min(want, 2 + d); } }
     }
-    want *= u.slow ?? 1;
+    want *= (u.slow ?? 1) * (u.held > this.tick ? .28 : 1);
     if (foot && u.give > this.tick) { // hurry sideways, still drifting along any route we were on
       const wx = dir != null && dir.face == null && want ? Math.cos(dir) * .5 : 0, wz = dir != null && dir.face == null && want ? Math.sin(dir) * .5 : 0; dir = Math.atan2(u.gz + wz, u.gx + wx); want = D.speed * 1.25; }
     if (dir?.face != null) dir = dir.face;
@@ -286,7 +302,7 @@ export class Sim {
 
   // ---- one tenth of a second ----------------------------------------------
   step() {
-    if (this.winner != null) return; this.tick++; this.budget = 6; this.giveWay();
+    if (this.winner != null) return; this.hold(); this.tick++; this.budget = 6; if (this.prep != null) return this.muster(); this.giveWay(); if (this.tick % 3 === 0) this.snares();
     for (const u of this.units) { u.px = u.x; u.pz = u.z; u.pa = u.a; u.pta = u.ta; if (!u.in && (this.tick + u.id) % 5 === 0) { this.senseAndTarget(u); this.react(u); } }
     for (const u of this.units) {
       if (u.in) { u.sup = Math.max(0, u.sup - 6 * DT); continue; } this.drive(u); this.tellTale(u); if (UNITS[u.type].move === 'foot') u.dug = u.moving ? 0 : Math.min(1, u.dug + DT / RULES.digTime); u.sup = Math.max(0, u.sup - (this.tick - u.fired > 40 && !u.moving ? 6 : 4) * DT); if (u.broken && u.sup < 35) { u.broken = false; if (role(u) !== 'truck') { u.orders = []; u.path = null; } }
@@ -301,6 +317,8 @@ export class Sim {
     if (this.units.some(u => u.hp <= 0)) { this.units = this.units.filter(u => u.hp > 0); this.index(); }
     if (this.tick % 10 === 0) this.second();
   }
+  // Before the invasion: your side digs in at speed, the enemy waits, and nobody fires.
+  muster() { this.budget = 12; for (const u of this.units) { u.px = u.x; u.pz = u.z; u.pa = u.a; u.pta = u.ta; } for (const u of this.units) if (u.team === 0 && !u.in) for (let i = 0; i < RULES.prep.quick && u.hp > 0 && !u.in; i++) this.drive(u); this.separate(); for (const u of this.units) if (u.in) { const v = this.byId.get(u.in); if (!v) { u.in = 0; continue; } Object.assign(u, { x: v.x, z: v.z, px: v.px, pz: v.pz, a: v.a, pa: v.pa, moving: false }); } if (this.tick % 10 === 0) { this.arrivals(); this.resupply(); this.construct(); } }
   // Ground changes hands where one side's fighting troops outweigh the other's. This is the front line.
   advance() { const push = new Float32Array(LAND_N ** 2);
     for (const u of this.units) { if (!u.w.length || alt(u) || u.in || u.broken) continue; const s = u.team ? -1 : 1, R = 52, i0 = (u.x + HALF) / LAND_CELL - .5, j0 = (u.z + HALF) / LAND_CELL - .5, r = R / LAND_CELL;
@@ -314,11 +332,13 @@ export class Sim {
       if (o.owner !== t && o.prog * s >= 100) { o.owner = t; this.emit('captured', { id: o.id, team: t }); } }
     const held = [0, 1].map(t => this.objectives.filter(o => o.owner === t).length);
     this.teams.forEach((T, t) => { if (t || !this.players.length) T.points += this.income(t); else for (const p of this.players) if (!p.gone) { p.points += this.income(0); cool(p); } cool(T); T.tickets -= Math.max(0, held[1 - t] - held[t]) * RULES.bleed + Math.max(0, .47 - this.share(t)) * RULES.landBleed;
-      for (const q of T.queue) if (q.at <= this.tick) { q.done = true; const s = t ? -1 : 1, u = this.spawn(q.type, t, BASES[t].x + (this.rand() - .5) * 60, BASES[t].z + 18 * s, q.owner ?? 0); u.orders = [{ type: 'move', x: BASES[t].x + (this.rand() - .5) * 70, z: BASES[t].z - (15 + this.rand() * 18) * s, face: null }]; this.emit('arrived', { id: u.id, team: t, type: q.type }); }
-      T.queue = T.queue.filter(q => !q.done); });
-    this.resupply(); this.construct();
+  });
+    this.arrivals(); this.resupply(); this.construct(); if (this.grind) this.teams[this.attacker].tickets -= this.grind;
     if (this.teams.some(T => T.tickets <= 0)) { this.winner = this.teams[0].tickets > this.teams[1].tickets ? 0 : 1; for (const T of this.teams) T.tickets = Math.max(0, T.tickets); this.emit('end', { winner: this.winner }); }
   }
+  arrivals() {
+    this.teams.forEach((T, t) => { for (const q of T.queue) if (q.at <= this.tick || this.prep != null && q.at - this.tick < 40) { q.done = true; const s = t ? -1 : 1, u = this.spawn(q.type, t, BASES[t].x + (this.rand() - .5) * 60, BASES[t].z + 18 * s, q.owner ?? 0); u.orders = [{ type: 'move', x: BASES[t].x + (this.rand() - .5) * 70, z: BASES[t].z - (15 + this.rand() * 18) * s, face: null }]; this.emit('arrived', { id: u.id, team: t, type: q.type }); }
+      T.queue = T.queue.filter(q => !q.done); }); }
   income(t) { return (RULES.baseIncome + RULES.landIncome * this.share(t) + RULES.objIncome * this.objectives.filter(o => o.owner === t).length) * (this.aid?.[t] ?? 1) * (t ? DIFFICULTY[this.difficulty] * this.crewScale : this.crew > 1 ? RULES.coop.income : 1); }
   resupply() {
     for (const u of this.units) { const D = UNITS[u.type]; if (this.tick - u.fired < 30) continue; const home = dist(u, BASES[u.team]) < RULES.baseRadius;

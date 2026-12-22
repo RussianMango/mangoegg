@@ -7,7 +7,7 @@ const R = u => UNITS[u.type].role;
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function think(sim, team) {
-  if (sim.tick % 20 !== team * 10 || sim.winner != null) return;
+  if (sim.tick % 20 !== team * 10 || sim.winner != null || sim.prep != null) return;
   const T = sim.teams[team], A = T.ai ??= { job: {}, want: null, target: null }, mine = sim.units.filter(u => u.team === team), foes = sim.units.filter(u => u.team !== team && u.seen > sim.tick), base = BASES[team];
   // Shop: buy whatever the force is shortest of, leaning towards answers to what has been seen.
   if (!A.want) { const have = {}; for (const u of [...mine, ...T.queue]) have[R(u)] = (have[R(u)] || 0) + 1; const mix = { ...MIX }; if (foes.some(f => R(f) === 'heli')) mix.aa += 2.5;

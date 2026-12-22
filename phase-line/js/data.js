@@ -62,7 +62,8 @@ export const RULES = {
   giveWay: { side: 7.5, ahead: 9, seconds: 1.9, wait: 2 }, // how far infantry clear a vehicle's path, how early, and how long before they return
   react: { leash: 100, help: 55, retreat: 38 }, // how far units chase an attacker, how near friends must be to join in, how far they fall back
   hide: { seconds: 18, linger: 60, near: 15, scout: 34, aim: 1.2, shock: 1.5 }, // firing time that gives a hidden unit away, ticks a shot counts for, how close it is found on foot and by scouts, ambush bonus
-  build: { reach: 60, max: 24 },
+  build: { reach: 60, max: 40 },
+  prep: { margin: 16, quick: 3, grind: .22 }, // setting up before an invasion: how far behind the line you must stay, how much faster everyone works, and what the attack costs the enemy each second
   digTime: 14, supplyRadius: 42, baseRadius: 62,
 };
 // Field works. A supply truck within RULES.build.reach is all they need: the material comes off its load.
@@ -73,6 +74,8 @@ export const WORKS = {
   bunker: { name: 'Bunker',        cost: 130, time: 22, w: 9,  d: 7,  hp: 320, hint: 'One squad behind logs and earth. Very hard to dig out.' },
   berm:   { name: 'Tank position', cost: 60,  time: 12, w: 9,  d: 10, hp: 260, hint: 'Earth bank for one vehicle. Much harder to hit from the front.' },
   traps:  { name: 'Tank traps',    cost: 50,  time: 8,  w: 18, d: 3,  hp: 150, hint: 'No vehicle gets through. Men can.' },
+  mines:  { name: 'Minefield',     cost: 60,  time: 10, w: 16, d: 8,  charges: 7, hint: 'Seven mines. Cripples vehicles and hurts squads that walk in. Your own troops know the way through.' },
+  wire:   { name: 'Barbed wire',   cost: 25,  time: 5,  w: 20, d: 3,  hp: 60, hint: 'Slows infantry to a crawl under your guns. Vehicles crush it.' },
 };
 // Fire support called in from off the map. Each kind reloads on its own.
 // wide and deep are half the size of the target area in metres; march is how far the fire walks towards the enemy; screen is seconds of smoke.

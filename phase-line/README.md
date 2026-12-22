@@ -11,9 +11,12 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 
 ## How it plays
 
-- **Campaign**: capture towns one by one. Survivors carry over, and progress is kept in the browser.
+- **Campaign**: capture towns one by one, with a story, a few choices and two ways to win. Survivors carry over, and progress is kept in the browser.
+- **Damage stays**: ruins, craters, felled trees, wrecks and trenches are still there when you come back, until you pay to rebuild the place.
+- **Towns**: spend supplies on defences, garrisons, markets, barracks, hospitals and workshops. Work takes weeks; End week passes one.
+- **Defending**: the enemy waits while you build and place your squads, until you press Start the battle.
 - **Cover**: units in trees, bushes and houses are hidden until they fire from one spot for about 20 seconds, or an enemy walks right up.
-- **Building**: near a supply truck, build trenches, sandbags, bunkers, tank positions and tank traps from its load.
+- **Building**: near a supply truck, build trenches, sandbags, bunkers, tank positions, tank traps, minefields and barbed wire from its load.
 - **Riding**: infantry ride in fighting vehicles, trucks, tanks and transport helicopters, and jump off under fire.
 
 | File | What it does |
@@ -23,6 +26,9 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 | `js/net.js` | Online co-op: the host runs the battle, friends send orders |
 | `js/places.js` | The 13 battlefields and how they connect |
 | `js/campaign.js`, `js/theatre.js` | The campaign rules, and the campaign map screen |
+| `js/towns.js`, `js/forts.js` | What towns can build, and how defences are laid out |
+| `js/story.js`, `js/portraits.js` | The story, its choices, and the faces |
+| `js/scars.js` | The damage record that is saved and sent to friends |
 | `js/relay.js` | The encrypted way round when a network blocks direct play |
 | `js/peer.js`, `lib/` | Direct online play on ordinary websites, through PeerJS |
 | `js/map.js` | Builds a battlefield's ground, roads, houses and cover |
