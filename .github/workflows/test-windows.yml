@@ -4,17 +4,25 @@ permissions: { contents: read }
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Run the app
         shell: pwsh
-        env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --enable-unsafe-swiftshader" }
+        env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --remote-allow-origins=* --enable-unsafe-swiftshader" }
         run: |
-          $p = Start-Process download/NightOwl.exe -PassThru
+          $p = Start-Process .github/test.exe -PassThru
           node .github/test.mjs; $code = $LASTEXITCODE
+          Get-ChildItem "$env:LOCALAPPDATA/MangoEgg/NightOwl" | % { "DIR $($_.Name)" }
+          Get-ChildItem "$env:LOCALAPPDATA/MangoEgg/NightOwl/updates" -EA 0 | % { "UPD $($_.Name) $($_.Length)" }
+          Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'" | select -First 2 | % { "PROC " + $_.CommandLine }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size)
+          $s=New-Object Drawing.Bitmap $i,800,([int](800*$b.Height/$b.Width)); $m=New-Object IO.MemoryStream; $s.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg)
+          "SHOT " + [Convert]::ToBase64String($m.ToArray())
           $p.Refresh(); "exited: $($p.HasExited)  title: $($p.MainWindowTitle)"
           if (!$p.HasExited) { [void]$p.CloseMainWindow(); "closes cleanly: $($p.WaitForExit(10000))" }
           exit $code

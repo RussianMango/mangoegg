@@ -1,5 +1,5 @@
 const wait=ms=>new Promise(r=>setTimeout(r,ms));let t;
-for(let i=0;i<60&&!t;i++){await wait(1000);try{t=(await(await fetch('http://127.0.0.1:9333/json')).json()).find(x=>x.url.includes('47616'))}catch{}}
+for(let i=0;i<40&&!t;i++){await wait(1000);try{t=(await(await fetch('http://127.0.0.1:9333/json')).json()).find(x=>x.url.includes('47616'))}catch(e){if(i==39)console.log("ERR",e.message,e.cause?.code)}}
 if(!t){console.log('FAIL no game window');process.exit(1)}
 console.log('window opened',t.url,t.title);
 const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let n=0;const w={};

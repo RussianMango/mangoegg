@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-//go:embed all:game
+//go:embed all:game all:lib
 var files embed.FS
 
 // Saves belong to this address, so the port must never change.
@@ -34,31 +34,24 @@ func main() {
 		say("Night Owl is already open. If you can't see it, restart your computer and try again.")
 		return
 	}
-	game, _ := fs.Sub(files, "game")
-	server := http.FileServer(http.FS(game))
-	go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != addr {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		w.Header().Set("Cache-Control", "no-cache")
-		// Set types here: Windows can have wrong ones in its registry.
-		switch filepath.Ext(r.URL.Path) {
-		case ".js":
-			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		case ".css":
-			w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		}
-		server.ServeHTTP(w, r)
-	}))
-
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		dir = os.TempDir()
 	}
+	dir = filepath.Join(dir, "MangoEgg", "NightOwl")
+	builtin, _ := fs.Sub(files, "game")
+	libs, _ := fs.Sub(files, "lib")
+	g, err := newGame(builtin, filepath.Join(dir, "updates"))
+	if err != nil {
+		say("Night Owl couldn't start: " + err.Error())
+		return
+	}
+	go g.update()
+	go http.Serve(ln, g.handler(libs, addr))
+
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
-		DataPath:  filepath.Join(dir, "MangoEgg", "NightOwl"),
+		DataPath:  filepath.Join(dir, "browser"),
 		WindowOptions: webview2.WindowOptions{
 			Title: "Night Owl", Width: 1280, Height: 800, IconId: 1, Center: true,
 		},
