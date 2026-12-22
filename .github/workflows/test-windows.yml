@@ -1,0 +1,20 @@
+name: Test Windows app
+on: { push: { branches: [claude/test-windows-app] } }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run the app
+        shell: pwsh
+        env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --enable-unsafe-swiftshader" }
+        run: |
+          $p = Start-Process download/NightOwl.exe -PassThru
+          node .github/test.mjs; $code = $LASTEXITCODE
+          $p.Refresh(); "exited: $($p.HasExited)  title: $($p.MainWindowTitle)"
+          if (!$p.HasExited) { [void]$p.CloseMainWindow(); "closes cleanly: $($p.WaitForExit(10000))" }
+          exit $code
