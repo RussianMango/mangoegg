@@ -7,7 +7,7 @@ A 3D real-time strategy war game in the browser. Push the front line; your stren
 
 ## Online play
 
-The host gets a six-letter code and an invite link. PeerJS's free public server introduces the players, then their browsers connect directly to each other (or through PeerJS's relay when a network blocks that). Nothing needs hosting beyond these files.
+The host gets a six-letter code and an invite link. PeerJS's free public server introduces the players, then their browsers connect directly to each other. When a network blocks that for about six seconds, `js/relay.js` carries that pair's messages through a free public MQTT service instead (EMQX, or HiveMQ as a backup), encrypted with a key made from the game code. Those services are meant for prototypes and promise no uptime; a busy game should move to its own relay. Nothing needs hosting beyond these files.
 
 ## How it plays
 
@@ -23,6 +23,7 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 | `js/net.js` | Online co-op: the host runs the battle, friends send orders |
 | `js/places.js` | The 13 battlefields and how they connect |
 | `js/campaign.js`, `js/theatre.js` | The campaign rules, and the campaign map screen |
+| `js/relay.js` | The encrypted way round when a network blocks direct play |
 | `js/peer.js`, `lib/` | Direct online play on ordinary websites, through PeerJS |
 | `js/map.js` | Builds a battlefield's ground, roads, houses and cover |
 | `js/sim.js`, `js/path.js` | The battle rules and pathfinding, no graphics |
