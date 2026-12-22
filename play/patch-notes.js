@@ -1,0 +1,100 @@
+// Patch notes, newest first. To add an update, put a new entry at the top of this list.
+export const PATCH_NOTES = [
+  { date: 'Dec 21, 2026', title: 'Endless Swarm', items: [
+    'New mode on the arcade machine: Endless Swarm. The swarm never stops, and your score is how many waves you survive.',
+    'Every wave is a swarm that grows bigger and faster. Security drones join from wave 3, leeches from wave 5, gunners from wave 7 and brutes from wave 10, and every fifth wave is led by elite drones.',
+    'Health drops are much more common in Endless Swarm, but rage fills five times slower, so you can\'t lean on it for a high score.',
+    'Each run starts at wave 1 on a random map, with a short break between waves. Going home ends the run. Your best score is saved and shown on the arcade machine.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Fluid motion', items: [
+    'Nyx\'s animations now blend smoothly. Idle, walk and run ease into each other, and her walk and run stay in step, so her feet no longer pop when she speeds up or slows down.',
+    'She leans into her speed, banks into sharp turns, leans hard into a dash, flinches when she is hit and wobbles when she is stunned.',
+    'Melee swings blend in and out cleanly. Fixed a bug where part of the last swing pose stayed stuck on her after a melee attack.',
+    'Enemies turn smoothly instead of snapping to face you, step at the speed they actually move, and stop walking on the spot when they stand still. Drones tilt into their turns, and new enemies pop in with a little bounce.',
+    'Melee hits now shove enemies back in a slide instead of teleporting them.',
+    'Fixed bosses snapping to face you when they should turn slowly, and the Razorback\'s crouch and leap before a pounce now actually show.',
+    'People in the market ease in and out of walking instead of freezing mid-step.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Heavy hitters and a very calm Juno', items: [
+    'The Encore bat and the Riff now swing longer and wider. They hit everything in a big arc in front of Nyx.',
+    'A heavy swing now parries everything in its arc for as long as it lasts: every shot it touches flies back at the enemies, and blows from the front just bounce off. Your back is still wide open, so pick your moment.',
+    'Juno no longer turns her head 360 degrees when you talk to her. Her neck was simply too invested in the conversation. She has been seen by a chiropractor, and a priest, and she has asked us to stop bringing it up.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Rage', items: [
+    'A new rage bar sits under your health. Every kill fills it 5%. Rage is free for everyone and needs no unlock.',
+    'When the bar is full it shakes red and asks you to press Q (or tap it on a phone). Time almost stops and a short cutscene plays: Nyx\'s eyes ignite red, her screaming face fills the screen as it cracks apart, then she slams in with her fists clenched as RAGE glitches across the screen. Then every enemy on the field explodes in a hot red shockwave and time snaps back to normal.',
+    'Bosses and mission commanders survive the blast, but lose 30% of their health.',
+    'With a full rage bar, Q fires rage first. With an empty bar, Q is still the EMP pulse.',
+    'You can now dash with Space in the night market, with a short 0.2 second cooldown, to get around faster.',
+    'Nyx has more to say at the end of a contract. What she says depends on how well the job went: "That felt good" when it went perfectly, "Take me home" when it went fine, and something more tired when it got ugly.',
+    'Some outfit textures that looked broken have been cleaned up.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Courier Run, rebuilt', items: [
+    'Courier Run has a new hand-built map in three zones: a graffiti alley, Helix Square and a loading dock, with textured floors, walls, ad screens and props.',
+    'Tight spots slow the courier down, and enemies come in from side alleys to flank it.',
+    'Meet PIP, the new courier: a four-legged walker with a little LED face that smiles, blinks, winces when hit and panics when it is in trouble. It carries a strapped cargo drum, a beacon and a pink antenna flag.',
+    'The courier route now curves naturally through the map, with worn paint, tyre scuffs, broken light strips set into the ground and arrows that flow toward the drop.',
+    'A glowing line links Nyx to the courier, an arrow points to it when it is off screen, and both turn red while it is under attack.',
+    'New events on the way: a security gate you hack open from a panel, a rooftop drone ambush, and a last stand while the courier unloads at the drop.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Melee weapons', items: [
+    'Iron & Ion now sells four melee weapons, each with its own moveset: the Last Call bottle, the Encore bat, the Plasma Sword and the Riff guitar axe.',
+    'With a gun out, press E for a quick strike with your carried melee weapon. Switch to it like a gun and left click to swing, with three-hit combos that end in a heavy finisher.',
+    'Melee hits much harder than guns, up close.',
+    'The Plasma Sword causes major bleeding and the Last Call bottle minor bleeding.',
+    'The Encore bat and the Riff make bots fall apart over time. They drop scrap, and their pieces stay on the ground for the rest of the fight.',
+    'Weapon mods no longer stop at level 10, for guns and melee weapons. Past level 10 each level adds half as much and the scrap cost keeps rising, so the fight stays fair.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Bosses fight back', items: [
+    'Bosses have about twice the health and hit 35% harder, and they get a little tougher each time one comes back.',
+    'Bosses now fight in three phases. At two thirds health they get angry and attack faster, and at one third they become enraged, with even shorter breaks between attacks. Each phase change sets off a ring of shots.',
+    'Boss waves bring far fewer regular enemies, and the backup a boss calls at half health is half the size.',
+    'When a boss goes down, every enemy left on the field goes down with it.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'A strange rattle', items: [
+    "Nyx's PC fan has been making a strange rattle lately. She should probably look into that.",
+    'Nyx\'s model loads a little faster.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Fair fights, Net Guild ops and new bosses', items: [
+    'Enemies now have levels. Their health and damage scale with their level, your level and your gear, so upgrades still help but never make you untouchable. Enemy damage used to stay flat all game.',
+    'The arcade menu and the top-right panel show the enemy level. Fighting above your level hurts more.',
+    'Bleed: leech drones, brutes, crabs and elite enemies at higher levels make you bleed, which drains 6% of your health over 2 seconds.',
+    'Stun: enforcers, and crabs, brutes and security drones at higher levels, can stun you for 1 second. A short grace period stops stun after stun.',
+    'Once you join the Net Guild, ask Dex for Net Guild ops: hacks, heists, vault breaks, couriers and more against corporate targets, from Routine up to Black ICE and Zero Day.',
+    'Three new bosses with their own cutscenes: Razorback, a blade hound whose pounce stuns and whose slashes cause bleeding; Static Saint, a tesla shrine with stunning static rings; and Aegis-7, a corporate shield tank with a turning laser grid.',
+    'Two new achievements: Netrunner and Zero Day.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Guild rewards and the arcade menu', items: [
+    'Patch notes now show on the title screen.',
+    'After Dex\'s three Net Guild jobs, talk to him at The Last Call to join. You can belong to the Net Guild and the Rust Choir at the same time, and their perks and rewards add up.',
+    'Fixed the server cores in Black Ice floating above the floor. Also fixed the same problem on the Hold the Line core, the courier bot and the gold crowns on elite enemies.',
+    'Three guild reward outfits at the mirror: Cozy Arcade from the Net Guild, Street Racer and Neon Tide from the Rust Choir. They are earned through guild quests and never sold.',
+    'The arcade machine now opens a stage menu. Pick from five stages, each with its own difficulty and its own enemies, like crab brutes at the docks and leech drones in the sewer.',
+    'Juno sits at her spot in the bar and looks up when you talk to her.',
+    'Dash, parry and EMP show a cooldown sweep and timer while they recharge.',
+    'Enemies check that they can reach you before they spawn, and they steer around barriers instead of getting stuck.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Dex\'s new look', items: [
+    'Dex has his own build, face and walk, glowing netrunner glasses and a long trench coat.',
+    'His new model shows in the bar and in his Net Guild scenes.',
+  ] },
+  { date: 'Dec 21, 2026', title: 'Nyx, final model', items: [
+    'Nyx has her final model, with a more detailed body and skin.',
+    'Phones load lighter textures so the game stays smooth.',
+  ] },
+  { date: 'Dec 20, 2026', title: 'The Net Guild', items: [
+    'Finish Dex\'s jobs and he invites you to the Net Guild, with three entry jobs, starting with Kessler Tower.',
+    'The mirror has tops and bottoms to mix, and Threadworks sells outfit and hair dyes.',
+    'Gun mods now cost scrap only.',
+  ] },
+  { date: 'Dec 20, 2026', title: 'Hold the Line and a bigger room', items: [
+    'New Hold the Line contracts, with cover that breaks under fire.',
+    'Nyx\'s bedroom is bigger, with the mirror and arcade moved.',
+  ] },
+  { date: 'Dec 20, 2026', title: 'Stim kits', items: [
+    'Enemies can drop stim kits. Press H, or the Heal button on phones, to heal.',
+  ] },
+  { date: 'Dec 20, 2026', title: 'Phone layout', items: [
+    'A touch layout with big sticks and buttons, set to Auto, On or Off in Gameplay settings.',
+  ] },
+];

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>MangoEgg</title>
+<meta name="claude:search" content="Home page of MangoEgg, the game studio of Mango and Egg, and its browser game Night Owl, a neon cyberpunk twin-stick shooter. Visitors can launch the game, read about its modes, weapons and bosses, check the controls and follow the development log. Violet night city look with pixel art of the hero, Nyx. A game developer website or landing page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="MangoEgg makes Night Owl, a neon city shooter you can play in your browser.">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#160d26;--sky:#4a2390;--mid:#2a1550;--ink:#f6f0ff;--dim:#cbbce6;--pink:#ff5cae;--cyan:#4fe5ee}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo,.play{font-family:"Pixelify Sans",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(46px,8vw,76px)}h2{font-size:clamp(32px,5vw,46px);margin-bottom:24px}h3{font-size:24px;margin-bottom:8px}
+p{margin:0;max-width:62ch}a{color:var(--cyan)}img{max-width:100%}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+.in{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+.band{padding-block:clamp(48px,7vw,88px)}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding-block:14px}
+nav a{color:var(--ink);text-decoration:none;min-height:44px;display:flex;align-items:center}nav a:hover{text-decoration:underline}
+.logo{font-size:28px;margin-right:auto;gap:10px}.by{color:var(--dim);margin-top:10px}
+header{background:var(--sky);position:relative;overflow:hidden}
+header>svg{position:absolute;inset:0;width:100%;height:100%}
+header .in{position:relative}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px;align-items:center;min-height:min(620px,82vh)}
+.hero p{font-size:19px;margin:18px 0 28px;max-width:40ch}
+.nyx{align-self:end;justify-self:center;height:min(600px,78vh);overflow:hidden}
+.nyx img{height:122%;max-width:none;display:block;image-rendering:pixelated}
+.play{display:inline-flex;align-items:center;min-height:58px;padding:8px 30px;background:var(--pink);color:#25051a;font-size:26px;font-weight:700;text-decoration:none;border-radius:6px;box-shadow:0 6px 0 #a92769}
+.play:hover{background:#ff80c1}.play:active{transform:translateY(4px);box-shadow:0 2px 0 #a92769}
+.hero small{display:block;margin-top:20px;font-size:15px;color:#e9ddff}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}.three p,.notes li{color:var(--dim)}
+.rage{background:#b3122b}.rage .in{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:40px;align-items:center}
+.rage .pic{height:430px;overflow:hidden;align-self:end;text-align:center}.rage .pic img{width:300px}
+.rage .txt{padding-block:48px}.rage p{color:#ffe9ec;font-size:19px}
+.mid{background:var(--mid)}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin:0}
+dl div{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid #563a88}
+dt{font-weight:600}dd{margin:0;text-align:right;color:var(--dim)}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px}
+.notes time{color:var(--cyan);font-size:15px}.notes ul{margin:0;padding-left:20px}.notes li{margin-bottom:6px}
+footer{background:var(--sky)}footer .in{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between;padding-block:44px}
+footer h2{margin:0}
+@media(max-width:700px){#moon{transform:translate(345px,370px) scale(.3)}nav{gap:0 18px}.logo{flex-basis:100%}.three,.notes,dl{grid-template-columns:minmax(0,1fr)}
+.hero{grid-template-columns:minmax(0,1fr);padding-top:16px;gap:28px}.nyx{height:380px}.rage .in{grid-template-columns:minmax(0,1fr);gap:0}.rage .pic{order:2;height:320px}.rage .pic img{width:240px}.rage .txt{padding-block:48px 16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header>
+<svg id="city" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+<div class="in"><nav><a class="logo" href="#top" id="top"><svg width="46" height="42" viewBox="0 0 44 40" aria-hidden="true"><g stroke="#fff6e6" stroke-width="1.6" stroke-linejoin="round"><path d="M33 10c4 4 3 8 6 13 4 8-1 15-9 15s-13-7-10-15c2-5 4-9 6-13z" fill="#7a35c9"/><path d="M29 9l1-6 4 1-1 5c4 0 6 3 6 6l-5-2-3 4-3-4-5 1c0-3 2-5 6-5z" fill="#4fae4a"/><path d="M12 14c8-1 13 5 12 13-1 7-6 11-12 11C5 38 1 33 2 26c1-7 4-11 10-12z" fill="#ffa62b"/><path d="M12 14c0-6 5-9 11-8 0 6-5 9-11 8z" fill="#4fae4a"/></g><path d="M6 27c0-4 2-7 5-8" fill="none" stroke="#ffd98a" stroke-width="2.2" stroke-linecap="round"/><path d="M35 23c2 3 2 6 1 9" fill="none" stroke="#b98cff" stroke-width="2.2" stroke-linecap="round"/></svg>MangoEgg</a><a href="#game">The game</a><a href="#controls">Controls</a><a href="#devlog">Devlog</a></nav>
+<div class="hero"><div><h1>Night Owl</h1><p>Fight drones and robots through a neon city, grab the chips they drop, then slip home to rest, upgrade and change your look.</p>
+<a class="play" href="play/">Play now</a><small>Made by RussMango. Runs in your browser, on computer or phone.</small></div>
+<div class="nyx"><img src="hero.png" alt="Nyx, the hero, in a cropped black jacket and cargo pants with purple straps"></div></div></div>
+</header>
+<main>
+<section class="band" id="game"><div class="in"><h2>One night, plenty of trouble</h2><div class="three">
+<div><h3>Take the job</h3><p>Pick up contracts at The Last Call. Hold the line, escort PIP the courier walker, or run hacks and heists for the Net Guild.</p></div>
+<div><h3>Bring something heavy</h3><p>Carry a gun and a melee weapon together. Swing the Plasma Sword, the Encore bat or the Riff guitar axe, and mod them with scrap.</p></div>
+<div><h3>Outlast the swarm</h3><p>Pick one of five stages on the arcade machine in Nyx's bedroom, or start Endless Swarm and see how many waves you survive.</p></div>
+</div></div></section>
+<section class="rage"><div class="in"><div class="pic"><img src="rage-nyx.png" alt="Nyx shouting, eyes glowing red"></div><div class="txt"><h2>Fill the bar, press Q</h2><p>Every kill builds rage. When it's full, time almost stops and everything on the street goes up in a red shockwave. Bosses survive it, but lose 30% of their health.</p></div></div></section>
+<section class="band mid" id="controls"><div class="in"><h2>Controls</h2><dl id="keys"></dl><p style="margin-top:22px;color:var(--dim)">On a phone you get two sticks and big touch buttons.</p></div></section>
+<section class="band" id="devlog"><div class="in"><h2>Devlog</h2><div class="notes" id="notes"></div></div></section>
+</main>
+<footer><div class="in"><div><h2>The streets are hers after dark.</h2><p class="by">A "Mango"Egg game, made by RussMango.</p></div><a class="play" href="play/">Play Night Owl</a></div></footer>
+<script>{
+const $=i=>document.getElementById(i);
+$('keys').innerHTML=[['Move','WASD or arrow keys'],['Aim and shoot','Mouse and left click'],['Dash','Space or right click'],['Use, or quick melee strike','E'],['Rage, or EMP pulse','Q'],['Stim kit','H'],['Inventory','Tab'],['Menu','Esc']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+// Devlog: newest first. Add an entry at the top: [date, title, [lines]]
+const LOG=[
+['Dec 21, 2026','Endless Swarm',['A new arcade mode where the swarm never stops and your score is how many waves you survive.','Every fifth wave is led by elite drones.','Your best score is saved on the arcade machine.']],
+['Dec 21, 2026','Fluid motion',['Nyx\'s idle, walk and run now blend smoothly, and she leans into turns and dashes.','Enemies turn smoothly instead of snapping to face you.']],
+['Dec 21, 2026','Courier Run, rebuilt',['A new hand-built map in three zones: a graffiti alley, Helix Square and a loading dock.','Meet PIP, a four-legged courier with a little LED face.']],
+['Dec 21, 2026','Bosses fight back',['Bosses now fight in three phases and hit 35% harder.','When a boss goes down, every enemy left goes down with it.']]];
+$('notes').innerHTML=LOG.map(([d,t,l])=>`<article><time>${d}</time><h3>${t}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></article>`).join('');
+let s='<g id="moon"><circle cx="850" cy="290" r="215" fill="#ff5cae"/><circle cx="800" cy="245" r="38" fill="#f0489d"/><circle cx="930" cy="350" r="24" fill="#f0489d"/></g>',seed=7;
+const r=()=>(seed=seed*16807%2147483647)/2147483647;
+for(const [c,lo,hi,win] of [['#3b1b77',210,390,0],['#2c145a',120,290,'#6d43b8'],['#160d26',40,150,'#4fe5ee']])
+ for(let x=-10;x<1210;){const w=55+r()*75,h=lo+r()*(hi-lo),y=700-h;s+=`<path fill="${c}" d="M${x} 700V${y}h${w*.3}v-14h${w*.35}v14H${x+w}V700z"/>`;
+  if(win)for(let a=x+12;a<x+w-14;a+=18)for(let b=y+18;b<690;b+=26)if(r()<.3)s+=`<rect x="${a}" y="${b}" width="8" height="11" fill="${r()<.15?'#ff5cae':win}"/>`;x+=w}
+$('city').innerHTML=s;
+}</script></body></html>
