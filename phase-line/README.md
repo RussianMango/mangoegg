@@ -7,7 +7,7 @@ A 3D real-time strategy war game in the browser. Push the front line; your stren
 
 ## Online play
 
-The host gets a six-letter code and an invite link. PeerJS's free public server introduces the players, then their browsers connect directly to each other. When a network blocks that for about six seconds, `js/relay.js` carries that pair's messages through a free public MQTT service instead (EMQX, or HiveMQ as a backup), encrypted with a key made from the game code. Those services are meant for prototypes and promise no uptime; a busy game should move to its own relay. Nothing needs hosting beyond these files. After a battle the group stays connected: the host can fight again or return everyone to the lobby, and if the host leaves a friend takes over.
+The host gets a six-letter code and an invite link. PeerJS's free public server introduces the players, then their browsers connect directly to each other. When a network blocks that for about six seconds, `js/relay.js` carries that pair's messages through a free public MQTT service instead (EMQX, or HiveMQ as a backup), encrypted with a key made from the game code. Those services are meant for prototypes and promise no uptime; a busy game should move to its own relay. Nothing needs hosting beyond these files. After a battle the group stays connected: the host can fight again or return everyone to the lobby, and if the host leaves a friend takes over. In a campaign, friends watch the host's map live, and each player's name shows on the place they have picked.
 
 ## How it plays
 

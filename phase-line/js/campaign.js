@@ -1,7 +1,7 @@
 // The campaign: who holds what, the army you carry from battle to battle, and the enemy's own moves. No drawing here.
 import { UNITS, RULES } from './data.js';
 import { PLACES, PLACE_IDS, neighbours } from './places.js';
-import { rng } from './map.js';
+import { rng } from './map.js'; import { NATIONS } from './nations.js';
 export const ARMY_MAX = 12, GARRISON = 120;
 export const WORTH = { village: 60, forest: 60, crossing: 70, airfield: 80, heights: 80, town: 110, works: 130, port: 130, city: 200 };
 const LENGTH = { village: 280, town: 420, city: 520 };
@@ -46,3 +46,6 @@ export function resolve(c, id, sim) {
 }
 // Reads a saved campaign, or returns null if it is damaged.
 export function revive(s) { try { const c = typeof s === 'string' ? JSON.parse(s) : s; if (c?.v !== 1 || !Array.isArray(c.army) || !c.army.every(u => UNITS[u[0]] && Number.isFinite(u[1])) || !Number.isFinite(c.supplies) || !Number.isFinite(c.turn)) return null; for (const id of PLACE_IDS) if (c.held?.[id] !== 0) c.held[id] = 1; if (c.threat && !(PLACES[c.threat.from] && PLACES[c.threat.to])) c.threat = null; if (c.battle && !PLACES[c.battle]) c.battle = null; return c; } catch { return null; } }
+// A friend's campaign, sent over the network to be looked at. Stricter than a save, because someone else wrote it.
+export function glance(s) { try { const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), n = v => Number.isFinite(v) ? Math.round(v) : 0; if (!own(NATIONS, s.nation) || !own(NATIONS, s.enemy) || !Array.isArray(s.army) || !s.army.every(u => Array.isArray(u) && own(UNITS, u[0]) && !u[0].includes('.'))) return null; const at = id => own(PLACES, id) ? id : null, t = s.threat;
+  return revive({ v: 1, nation: s.nation, enemy: s.enemy, level: 'normal', seed: 1, turn: n(s.turn), supplies: n(s.supplies), army: s.army.slice(0, ARMY_MAX).map(u => [u[0], n(u[1])]), held: Object.fromEntries(PLACE_IDS.map(id => [id, s.held?.[id] === 0 ? 0 : 1])), threat: t && at(t.from) && at(t.to) ? { from: t.from, to: t.to } : null, guard: !!s.guard, news: (Array.isArray(s.news) ? s.news : []).filter(x => typeof x === 'string').slice(0, 8).map(x => x.slice(0, 200)), battle: at(s.battle), over: ['won', 'lost'].includes(s.over) ? s.over : null, wins: n(s.wins), losses: n(s.losses) }); } catch { return null; } }

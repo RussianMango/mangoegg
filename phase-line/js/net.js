@@ -22,6 +22,7 @@ export class Net {
   tell(patch) { Object.assign(this.mine, patch); this.room.presence(patch).catch(() => {}); }
   // After a battle: back to the lobby together, still connected. The host keeps in touch until the next one starts.
   regroup() { this.playing = this.paused = false; this.pending = null; this.out = []; this.cmds = []; this.tell({ q: [] }); this.quiet = 1; }
+  soon() { this.quiet = 9; } // the campaign changed: tell everyone at once
   leave() { for (const f of this.offs) f(); this.room.leave().catch(() => {}); this.left = true; }
 
   // ---- host
@@ -49,7 +50,7 @@ export class Net {
   receive(m) { const d = m.data; if (!d || m.kind !== 'viewer' || !fin(d.h) || m.peer === this.me) return; if (d.h < this.epoch || (d.h === this.epoch && this.hostPeer && m.peer !== this.hostPeer)) return;
     if (this.host) { this.host = false; this.hooks.say('Another player is now hosting', 'blue'); this.hooks.roster(); } this.epoch = d.h; this.hostPeer = m.peer; this.heard = 0;
     try { this.apply(d); } catch (e) { console.warn('bad message', e); } }
-  apply(d) { let sim = this.hooks.sim(); if (d.g === this.gid && !this.playing && !this.pending) return; /* news of a battle we have left behind */ if (d.g !== this.gid) { if (!d.w) return; this.gid = d.g; sim = new Sim({ map: this.map = mapOf(d.w.m), difficulty: d.w.d, players: [{}], nations: d.w.c.map(nation) }); sim.units = []; sim.index(); sim.tick = -1; this.pending = sim; }
+  apply(d) { if (d.l) { this.hooks.campaign?.(d.c || null); return; } /* the host is in the lobby or at the campaign map */ let sim = this.hooks.sim(); if (d.g === this.gid && !this.playing && !this.pending) return; /* news of a battle we have left behind */ if (d.g !== this.gid) { if (!d.w) return; this.gid = d.g; sim = new Sim({ map: this.map = mapOf(d.w.m), difficulty: d.w.d, players: [{}], nations: d.w.c.map(nation) }); sim.units = []; sim.index(); sim.tick = -1; this.pending = sim; }
     sim = this.pending || sim; if (d.w) this.applyWorld(sim, d.w); if (Array.isArray(d.j)) this.applyWorks(sim, d.j); if (d.d) for (const r of d.d) this.applyDetail(sim, r); if (d.x && !this.pending && this.playing) this.applyEvents(sim, d.x); if (d.s && d.k >= sim.tick - 8) this.applyUnits(sim, d); }
   applyWorks(sim, list) { const key = w => w.map(q => q.id + (q.t >= 1 ? '!' : '')).join(), was = key(sim.works); sim.works = list.slice(0, 60).filter(r => Array.isArray(r) && r.every(fin) && FIELD[r[1]]).map(([id, k, x, z, a, team, t, busy]) => ({ id, k: FIELD[k], x: x / 10, z: z / 10, a: a / 100, team: team ? 1 : 0, t: t / 100, busy: !!busy, ...(WORKS[FIELD[k]].hp && { hp: WORKS[FIELD[k]].hp }) })); if (key(sim.works) !== was) sim.map.works(sim.works); }
   applyWorld(sim, w) { if (Array.isArray(w.f) && w.f.every(fin)) sim.full = w.f; sim.attacker = w.u === 0 || w.u === 1 ? w.u : null; if (typeof w.l === 'string' && w.l.length === LAND_N ** 2) for (let i = 0; i < w.l.length; i++) sim.land[i] = (w.l.charCodeAt(i) - 48) / 21 - 1; w.o.forEach((o, i) => { if (sim.objectives[i]) Object.assign(sim.objectives[i], { owner: o[0], prog: o[1], contested: !!o[2] }); }); w.t.forEach((t, i) => Object.assign(sim.teams[i], { tickets: t[0], kills: t[1], losses: t[2] }));
@@ -67,7 +68,7 @@ export class Net {
   // Called every frame. Keeps things moving between messages and notices when people vanish.
   tick(dt, connected = true) { this.clock += dt; this.alphaT += dt; const sim = this.hooks.sim(); if (this.left) return;
     if (!this.playing || sim.winner != null) { // between battles: if the host goes, somebody else takes over
-      if (this.host) { if (!this.playing && connected && (this.quiet = (this.quiet || 0) + dt) > 1) { this.quiet = 0; this.send({ l: 1 }); } }
+      if (this.host) { if (!this.playing && connected && (this.quiet = (this.quiet || 0) + dt) > 1) { this.quiet = 0; const c = this.hooks.table?.(); this.send(c ? { l: 1, c } : { l: 1 }); } }
       else { this.heard = connected ? this.heard + dt : 0; if (this.hostPeer && this.heard > 4) { const here = this.people().map(p => p.peer); if (!here.includes(this.hostPeer) && here.sort()[0] === this.me) this.claim(); } }
       if (!this.playing || !this.host) return; }
     if (!this.host) { if (!this.paused) { for (const s of sim.shots) s.t += dt; sim.shots = sim.shots.filter(s => s.t < s.T); } this.heard = connected ? this.heard + dt : 0;

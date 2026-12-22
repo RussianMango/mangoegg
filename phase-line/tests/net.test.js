@@ -43,3 +43,8 @@ test('co-op: after a battle everyone stays together, and the lobby survives the 
   B.net.order('buy', ['rifle']); run(b, all, 80); assert.equal(B.net.cmds.length, 0, 'orders still work');
   A.sim.winner = 1; run(b, all, 40); B.net.regroup(); A.dead = true; b.kill('aaa'); run(b, all, 90); assert.ok(B.net.host, 'a friend takes over'); assert.ok(!C.net.host); B.net.start('normal'); run(b, all, 70); assert.equal(C.net.gid, B.net.gid); assert.equal(C.sim.crew, 2);
 });
+test('co-op: friends are sent the host\'s campaign, and only a sound one is shown', async () => {
+  const { begin, glance } = await import('../js/campaign.js'), c = begin({ nation: 'usa', enemy: 'russia', seed: 3 }), b = bus(), A = player(b, 'aaa', true), B = player(b, 'bbb'), got = []; let table = null; A.net.hooks.table = () => table; B.net.hooks.campaign = x => got.push(x); run(b, [A, B], 40); assert.ok(got.length && got.at(-1) === null);
+  c.news = Array(8).fill('x'.repeat(200)); while (c.army.length < 12) c.army.push(['tank', 9]); table = { ...c, o: 1 }; A.net.soon(); run(b, [A, B], 40); assert.deepEqual(glance(got.at(-1)).held, c.held); assert.equal(glance(got.at(-1)).army.length, 12); assert.ok(b.stats().biggest <= 4096);
+  for (const bad of [null, 5, {}, { ...c, nation: 'constructor' }, { ...c, army: [['toString', 1]] }, { ...c, army: [['usa.tank', 1]] }, { ...c, army: 'x' }]) assert.equal(glance(bad), null); assert.equal(glance({ ...c, threat: { from: 'x', to: 'lipova' }, battle: '__proto__', news: [{}, 'ok'] }).news.length, 1);
+});
