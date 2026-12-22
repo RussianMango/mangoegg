@@ -14,7 +14,7 @@ jobs:
         env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333 --remote-allow-origins=* --enable-unsafe-swiftshader" }
         run: |
           $p = Start-Process .github/test.exe -PassThru
-          node .github/test.mjs; $code = $LASTEXITCODE
+          Add-Type -AssemblyName System.Windows.Forms; Start-Sleep 30; [void](New-Object -ComObject WScript.Shell).AppActivate($p.Id); [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 25; $code = [int]$p.HasExited
           Get-ChildItem "$env:LOCALAPPDATA/MangoEgg/NightOwl" | % { "DIR $($_.Name)" }
           Get-ChildItem "$env:LOCALAPPDATA/MangoEgg/NightOwl/updates" -EA 0 | % { "UPD $($_.Name) $($_.Length)" }
           Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'" | select -First 2 | % { "PROC " + $_.CommandLine }
