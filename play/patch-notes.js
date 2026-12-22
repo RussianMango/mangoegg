@@ -1,5 +1,13 @@
 // Patch notes, newest first. To add an update, put a new entry at the top of this list.
 export const PATCH_NOTES = [
+  { date: 'Dec 22, 2026', title: 'Loading screens', items: [
+    'Three new pixel art loading screens starring Nyx.',
+    'The Night Owl sign now lights up letter by letter as the game starts, and when you wake up after a blackout.',
+    'A glass lift carries you between home and the market. The floor counter runs from 66 down to the street, and back up again.',
+    'Nyx plays a sound check before Endless Swarm and before every boss.',
+    'Every loading screen comes with a tip.',
+    'Any key, click or tap skips them. To turn them off, open the menu and go to Gameplay.',
+  ] },
   { date: 'Dec 21, 2026', title: 'Endless Swarm', items: [
     'New mode on the arcade machine: Endless Swarm. The swarm never stops, and your score is how many waves you survive.',
     'Every wave is a swarm that grows bigger and faster. Security drones join from wave 3, leeches from wave 5, gunners from wave 7 and brutes from wave 10, and every fifth wave is led by elite drones.',

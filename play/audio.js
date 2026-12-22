@@ -5,7 +5,7 @@ const SET_KEY = 'night-owl-settings-v1';
 export function loadSettings() {
   let s = null; try { s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); } catch { s = null; }
   const d = { master: 0.9, music: 0.55, sfx: 0.8, amb: 0.8, voice: 0.7, quality: 'medium', bloom: true, shadows: false, ao: false, rain: true, fps: false,
-    shake: 1, dmgNums: true, aimAssist: false, bubbles: true, textSize: 1, textSpeed: 'normal', slot: 1, mobile: 'auto', keys: {} };
+    shake: 1, dmgNums: true, loads: true, aimAssist: false, bubbles: true, textSize: 1, textSpeed: 'normal', slot: 1, mobile: 'auto', keys: {} };
   const o = s && typeof s === 'object' ? s : {};
   return { ...d, ...o, keys: { ...(o.keys && typeof o.keys === 'object' ? o.keys : {}) } };
 }

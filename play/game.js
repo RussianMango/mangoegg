@@ -19,6 +19,7 @@ import { dexify } from './dex2.js';
 import { MISSIONS, MISSION_IDS, GUILD_JOBS, tierName, OP_DIFFS, OP_MODS, opBoard, makeOp } from './missions.js';
 import { PATCH_NOTES } from './patch-notes.js';
 import { createAudio, loadSettings, saveSettings } from './audio.js';
+import { loading } from './loading.js';
 
 {
 const PLAYER_NAME = 'Nyx';
@@ -554,7 +555,7 @@ function startWarp(dir) {
 }
 const smooth = k => k * k * (3 - 2 * k);
 function warpFrame(dt) {
-  const W = warp, MID = 0.95, END = 1.9; W.t += dt;
+  const W = warp, MID = 0.95, END = 1.9; if (W.hold) W.t = MID; else W.t += dt; // hold: a loading screen is up
   const T = W.t, cover = T < MID ? smooth(Math.min(1, T / MID)) : 1 - smooth(Math.min(1, (T - MID) / (END - MID)));
   // pixel blocks fill the screen, then clear away
   const c = wcv().getContext('2d'); c.clearRect(0, 0, 192, 112);
@@ -566,7 +567,11 @@ function warpFrame(dt) {
   $('warp').style.setProperty('--glitch', cover.toFixed(2));
   $('warptext').textContent = W.dir === 'out' ? (W.mid ? `ENTERING ${(street.area()?.name || 'THE STREET').toUpperCase()}` : 'INSERT COIN... LOADING') : 'LOGGING OUT... HOME';
   $('warptext').style.opacity = cover > 0.6 ? 1 : 0;
-  if (!W.mid && T >= MID) { W.mid = true; if (W.dir === 'out') enterStreet(); else enterHome(); camSnap = true; }
+  if (!W.mid && T >= MID && !W.hold) {
+    const swap = () => { W.mid = true; if (W.dir === 'out') enterStreet(); else enterHome(); camSnap = true; };
+    if (W.dir === 'out' && arcadePick?.endless && !contract && settings.loads) W.hold = loading.play('riff', { secs: 2.8, label: 'Endless Swarm', mid: swap, done() { W.hold = false; } });
+    if (!W.hold) swap();
+  }
   // her body: pulled into the screen, then rebuilt on the other side
   let s = 1, pos = null;
   if (!W.mid) {
@@ -651,7 +656,10 @@ const streetCtx = {
     $('boss').classList.toggle('hidden', frac == null);
     if (frac != null) { $('bossfill').style.width = Math.max(0, frac * 100) + '%'; if (name) $('bossname').textContent = name; }
   },
-  cutscene(kind, n, done, boss) { if (warp) warp.after = () => cutscene(kind, n, done, boss); else cutscene(kind, n, done, boss); },
+  cutscene(kind, n, done, boss) {
+    const go = () => { if (kind === 'boss') bossCheck(() => cutscene(kind, n, done, boss), boss); else cutscene(kind, n, done, boss); };
+    if (warp) warp.after = go; else go();
+  },
   onBossDown(n, boss) { save.st.boss++; setTimeout(() => mode === 'street' && cutscene('down', n, () => audio.music(street.theme() || 'combat', 1), boss), 1300); },
   shake(a) { shakeAmt = Math.max(shakeAmt, a); },
   pop(t, x, z) { popText(t, x, z, ''); },
@@ -727,7 +735,7 @@ let menuOpen = null, talk = null, tripChips = 0, fading = false;
 // ---------- loading ----------
 const bar = $('bar').firstElementChild;
 let loaded = 0;
-function step(n) { loaded += n; bar.style.width = Math.min(100, loaded) + '%'; }
+function step(n) { loaded += n; bar.style.width = Math.min(100, loaded) + '%'; if (loaded < 100) loading.progress(loaded / 100); }
 Promise.all([
   import('./room-data.js').then(m => new GLTFLoader().parseAsync(decodeB64(m.default), '')).then(g => { buildHub(g); step(50); }),
   import('./hero-data.js').then(m => loadPlayer(m.default, 'garment-mask.png')).then(p => { P = p; step(50); }),
@@ -741,7 +749,8 @@ Promise.all([
   pl.hp = save.hp;
   titleState(); $('start').focus();
   requestAnimationFrame(frame);
-}).catch(err => { $('err').textContent = 'The game could not load. Try reloading the page.'; console.error(err); });
+  loading.progress(1, !settings.loads);
+}).catch(err => { loading.cancel(); $('err').textContent = 'The game could not load. Try reloading the page.'; console.error(err); });
 
 // ---------- input ----------
 const keys = new Set();
@@ -1223,6 +1232,16 @@ function fade(fn) {
   $('fade').classList.add('show');
   setTimeout(() => { fn(); setTimeout(() => { $('fade').classList.remove('show'); fading = false; }, 80); }, 380);
 }
+// the same, behind a loading screen (loading.js); falls back to the quick fade when they are switched off
+function screen(id, opt, fn) {
+  if (fading) return;
+  if (settings.loads && loading.play(id, { ...opt, mid: fn, done() { fading = false; } })) { fading = true; keys.clear(); mouse.down = false; } else fade(fn);
+}
+// sound check before a boss walks on
+function bossCheck(fn, boss) {
+  const go = () => { if (mode === 'street') fn(); };
+  if (!fading && settings.loads && loading.play('riff', { secs: 2.6, label: `Boss: ${boss?.full || 'WARDEN-9'}`, mid: go, done() { fading = false; } })) { fading = true; keys.clear(); mouse.down = false; } else fn();
+}
 
 // ---------- menus ----------
 const DESK_TABS = () => [['up', 'Upgrades'], ['jobs', 'Contracts'], ['ach', `Achievements ${ACH.filter(a => save.ach.includes(a.id)).length}/${ACH.length}`], ['fac', 'Factions']];
@@ -1560,7 +1579,7 @@ function enterStreet() {
 }
 function goHome(fromDeath) {
   if (!fromDeath) { if (mode === 'street') startWarp('home'); return; }
-  fade(() => enterHome(true));
+  screen('sign', { secs: 2.4 }, () => enterHome(true));
 }
 function enterHome(fromDeath) {
   {
@@ -1584,7 +1603,9 @@ function enterHome(fromDeath) {
 // move between the bedroom, the market and the bar
 function travel(place, x, z, face) {
   audio.sfx('door');
-  fade(() => {
+  // the lift runs between her apartment and the street; the bar is just next door
+  const ride = place === 'hub' || mode === 'hub', go = ride ? fn => screen('lift', { secs: 2.6, dir: place === 'hub' ? 1 : -1 }, fn) : fade;
+  go(() => {
     if (talk) { talk = null; $('talk').classList.add('hidden'); }
     if (menuOpen) closeMenu();
     walkers.market.hideAll(); walkers.bar.hideAll();
@@ -1628,7 +1649,7 @@ function renderPause() {
       <div class="sets" style="margin-top:12px">${slider('textSize', 'Text size', settings.textSize, 0.85, 1.4, 0.05)}<label for="s_textSpeed">Dialogue speed</label><select id="s_textSpeed"><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant</option></select></div>`;
     $('s_quality').value = settings.quality; $('s_textSpeed').value = settings.textSpeed;
   } else if (ptab === 'gameplay') {
-    B.innerHTML = `<div class="sets"><label for="s_mobile">Mobile layout</label><select id="s_mobile"><option value="auto">Auto (on for touch screens)</option><option value="on">On</option><option value="off">Off</option></select><span class="val">Big on-screen sticks and buttons, with the HUD and menus sized for a phone. ${touchDevice ? 'This device has a touch screen.' : 'This device has no touch screen, but the sticks also work with a mouse.'}</span>${slider('shake', 'Screen shake', settings.shake, 0, 1.5, 0.05)}</div>${tog('dmgNums', 'Damage and XP numbers')}${tog('aimAssist', 'Aim assist', 'Nudges your aim toward the closest enemy near your cursor')}`;
+    B.innerHTML = `<div class="sets"><label for="s_mobile">Mobile layout</label><select id="s_mobile"><option value="auto">Auto (on for touch screens)</option><option value="on">On</option><option value="off">Off</option></select><span class="val">Big on-screen sticks and buttons, with the HUD and menus sized for a phone. ${touchDevice ? 'This device has a touch screen.' : 'This device has no touch screen, but the sticks also work with a mouse.'}</span>${slider('shake', 'Screen shake', settings.shake, 0, 1.5, 0.05)}</div>${tog('dmgNums', 'Damage and XP numbers')}${tog('loads', 'Loading screens', 'Off keeps every trip to a quick fade')}${tog('aimAssist', 'Aim assist', 'Nudges your aim toward the closest enemy near your cursor')}`;
     $('s_mobile').value = settings.mobile || 'auto';
   } else if (ptab === 'controls') {
     B.innerHTML = `<p class="note">Click a key, then press the new one. Esc cancels. Arrow keys always move too, and taking a key from another action swaps them.</p><div class="binds">${ACTIONS.map(a => `<span>${a.name}</span><button data-bind="${a.id}" class="${rebinding === a.id ? 'wait' : ''}">${rebinding === a.id ? 'Press a key…' : esc(keyName(key(a.id)))}</button>`).join('')}
@@ -2090,6 +2111,7 @@ function abilHud() {
   cdShow(['ab_parry', 'parrybtn'], parryCd, 0.7);
   if (S.emp) cdShow(['ab_emp', 'empbtn'], empCd, S.emp.cd);
 }
+let loadTick = 0;
 function frame() {
   let dt = Math.min(clock.getDelta(), 0.05); const t = clock.elapsedTime;
   const rdt = dt; // real time, before slow motion
@@ -2118,7 +2140,7 @@ function frame() {
   const speed = isSafe() ? PLACES[mode].speed : S.speed;
   let vx = ix * speed, vz = iz * speed;
   pl.dashCd = Math.max(0, pl.dashCd - dt); pl.inv = Math.max(0, pl.inv - dt);
-  if (mode === 'street' && !cut && !warp) {
+  if (mode === 'street' && !cut && !warp && !loading.on) {
     pl.stunImm = Math.max(0, pl.stunImm - dt);
     if (pl.stun > 0) { pl.stun = Math.max(0, pl.stun - dt); vx = vz = 0; }
     if (pl.bleed > 0) { const k = Math.min(dt, pl.bleed); pl.bleed -= dt; pl.hp -= S.maxHp * 0.03 * k; secondWind(); if (pl.hp <= 0) { pl.bleed = 0; die(); } else if (Math.random() < dt * 3) hud(); }
@@ -2182,7 +2204,7 @@ function frame() {
   }
   if (mode === 'hub' && arcade.cv) { arcade.t += dt; if ((arcade.tick = (arcade.tick || 0) + dt) > 0.1 || arcade.flash > 0) { arcade.tick = 0; drawArcade(arcade.t); } arcade.light.intensity = 2.2 + Math.sin(arcade.t * 7) * 0.3 + arcade.flash * 6; }
   if (mode === 'street') {
-    if (!cut && menuOpen !== 'inv') street.update(dt, { x: pl.x, z: pl.z, hurt, parry: parryT, sweep: sweepT > 0 && sweepW ? { r: sweepW.reach, arc: sweepW.arc, face: pl.face } : null }, S);
+    if (!cut && !loading.on && menuOpen !== 'inv') street.update(dt, { x: pl.x, z: pl.z, hurt, parry: parryT, sweep: sweepT > 0 && sweepW ? { r: sweepW.reach, arc: sweepW.arc, face: pl.face } : null }, S);
     hud();
     $('prompt').classList.toggle('hidden', !street.nearHome(pl.x, pl.z) || !active);
     if (street.nearHome(pl.x, pl.z)) { const w = street.status(); $('ptext').textContent = w && w.mission ? (w.phase === 'fight' ? 'Finish the contract first' : 'Extract') : w && w.phase === 'fight' ? 'Clear the wave to go home' : 'Go home'; }
@@ -2229,7 +2251,7 @@ function frame() {
   if (shakeAmt > 0.001) { const sh = shakeAmt * settings.shake; camera.position.x += (Math.random() - 0.5) * sh * 0.6; camera.position.y += (Math.random() - 0.5) * sh * 0.4; shakeAmt *= Math.exp(-dt * 9); }
   if (cut) { const l = cut.lines[cut.i]; cut.shown = Math.min(l.text.length, cut.shown + dt * TEXT_SPEED[settings.textSpeed || 'normal'] * 0.9); const tx = l.text.slice(0, Math.floor(cut.shown)); if ($('cuttext').textContent !== tx) $('cuttext').textContent = tx; }
 
-  composer.render(dt);
+  if (!loading.on || (loadTick = (loadTick + 1) % 3) === 0) composer.render(dt); // no need for every frame behind a loading screen
   arrows();
   requestAnimationFrame(frame);
 }

@@ -472,6 +472,13 @@ body.touch #abilbar{display:none}
 .stylecard.reward em{font-style:normal;font-size:11px;font-weight:600}
 .stylecard.locked{cursor:not-allowed;opacity:1}.stylecard.locked img{filter:grayscale(1) brightness(.35) contrast(1.2)}
 .stylecard .lock{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:30px;font-style:normal;filter:drop-shadow(0 2px 4px #000)}
+/* loading screens (loading.js) */
+#load{position:fixed;inset:0;z-index:20;background:#07050c;opacity:0;transition:opacity .24s;cursor:pointer;touch-action:none}
+#load.on{opacity:1}#load.out{pointer-events:none;transition-duration:.3s}
+#load canvas{width:100%;height:100%}
+#load .hint{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));font-size:13px;color:#cbbce6;background:rgba(7,5,12,.6);border-radius:999px;padding:3px 11px}
+#load .tip{position:absolute;left:0;right:0;bottom:0;min-height:9.5%;display:flex;align-items:center;justify-content:center;padding:6px calc(16px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));text-align:center;text-wrap:balance;font:500 clamp(14px,min(2.9vh,3.8vw),26px)/1.25 "Pixelify Sans",Inter,sans-serif;color:var(--ink)}
+#load .tip.none{display:none}
 /* studio intro: put the quotes around the dev who made the game, "Mango"Egg or Mango"Egg" */
 #intro{position:fixed;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;background:#07050c;cursor:pointer;animation:introout .5s 3.3s forwards}
 #intro svg{width:clamp(120px,22vw,190px);height:auto;animation:introin .7s .2s cubic-bezier(.2,1.5,.4,1) both}
@@ -581,6 +588,7 @@ intro.addEventListener('animationend',e=>{if(e.animationName==='introout')end()}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
+<script type="module" src="loading.js"></script>
 <script type="module" src="game.js"></script>
 </body>
 </html>
