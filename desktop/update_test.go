@@ -10,16 +10,18 @@ import (
 	"time"
 )
 
-const commit = "0123456789012345678901234567890123456789"
+
+var version, apiCalls int
 
 // fake stands in for GitHub, serving files. sent counts downloads.
 func fake(t *testing.T, files map[string]string, corrupt string, sent *int) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/commits/") {
-			fmt.Fprint(w, commit)
+		if strings.HasSuffix(r.URL.Path, "/info/refs") {
+			fmt.Fprintf(w, "0032%040x refs/heads/main-old\n003f%040x refs/heads/main\n", 999, version)
 			return
 		}
 		if strings.Contains(r.URL.Path, "/git/trees/") {
+			apiCalls++
 			var l []string
 			for n, c := range files {
 				l = append(l, fmt.Sprintf(`{"path":%q,"type":"blob","sha":%q,"size":%d}`, n, gitHash([]byte(c)), len(c)))
@@ -36,7 +38,8 @@ func fake(t *testing.T, files map[string]string, corrupt string, sent *int) {
 		fmt.Fprint(w, files[n])
 	}))
 	t.Cleanup(s.Close)
-	apiBase, rawBase = s.URL, s.URL
+	version++
+	gitBase, apiBase, rawBase = s.URL, s.URL, s.URL
 }
 
 func open(t *testing.T, dir string) *game {
@@ -66,8 +69,14 @@ func TestUpdate(t *testing.T) {
 	if sent != 2 {
 		t.Fatalf("downloaded %d files, want only the 2 that changed", sent)
 	}
+	// Launching again with nothing new makes no API request.
+	calls := apiCalls
+	g = open(t, dir)
+	if err := g.update(); err != nil || apiCalls != calls {
+		t.Fatal(err, apiCalls)
+	}
 	// Next launch: offline still has v2; online downloads nothing.
-	apiBase = "http://127.0.0.1:1"
+	gitBase = "http://127.0.0.1:1"
 	g = open(t, dir)
 	if g.update() == nil || !g.done {
 		t.Fatal("offline launch should fail to update and still be ready")
@@ -104,7 +113,7 @@ func TestServer(t *testing.T) {
 	if !strings.Contains(page("/"), "Checking for updates") {
 		t.Fatal("no wait page")
 	}
-	apiBase = "http://127.0.0.1:1"
+	gitBase = "http://127.0.0.1:1"
 	start := time.Now()
 	g.update()
 	if page("/") != "v1" || page("/_lib/x.js") != "lib" || time.Since(start) > 7*time.Second {

@@ -28,9 +28,12 @@ jobs:
           "FG after $([W.U]::GetForegroundWindow())"
           [Windows.Forms.SendKeys]::SendWait('e'); Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait('e'); Start-Sleep 3; Shot 2
           $code = [int]$p.HasExited
+          Get-Content "$env:LOCALAPPDATA/MangoEgg/NightOwl/updates/log.txt" | % { "UPD log $_" }
           Get-ChildItem "$env:LOCALAPPDATA/MangoEgg/NightOwl" | % { "DIR $($_.Name)" }
           Get-ChildItem "$env:LOCALAPPDATA/MangoEgg/NightOwl/updates" -EA 0 | % { "UPD $($_.Name) $($_.Length)" }
           Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'" | select -First 2 | % { "PROC " + $_.CommandLine }
           $p.Refresh(); "exited: $($p.HasExited)  title: $($p.MainWindowTitle)"
           if (!$p.HasExited) { [void]$p.CloseMainWindow(); "closes cleanly: $($p.WaitForExit(10000))" }
+          $p = Start-Process .github/test.exe -PassThru; Start-Sleep 12
+          Get-Content "$env:LOCALAPPDATA/MangoEgg/NightOwl/updates/log.txt" | % { "UPD second launch $_" }
           exit $code

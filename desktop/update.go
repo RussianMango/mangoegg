@@ -29,6 +29,7 @@ const repo = "RussianMango/mangoegg"
 var branch = "main"
 
 var (
+	gitBase = "https://github.com"
 	apiBase = "https://api.github.com"
 	rawBase = "https://raw.githubusercontent.com"
 	hashRe  = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -41,6 +42,7 @@ type game struct {
 	dir     string            // where downloaded files are kept
 
 	mu     sync.Mutex
+	commit string            // the GitHub commit it came from, if downloaded
 	files  map[string]string // the version being played: name -> git hash
 	done   bool
 	msg    string
@@ -49,6 +51,7 @@ type game struct {
 }
 
 type saved struct {
+	Commit  string            `json:"commit"`
 	BuiltID string            `json:"builtId"`
 	Files   map[string]string `json:"files"`
 }
@@ -88,7 +91,7 @@ func newGame(builtin fs.FS, dir string) (*game, error) {
 			}
 		}
 		if ok {
-			g.files = s.Files
+			g.files, g.commit = s.Files, s.Commit
 		}
 	}
 	return g, nil
@@ -151,6 +154,12 @@ func (g *game) update() error {
 	g.cancel = cancel
 	g.mu.Unlock()
 	err := g.fetch(ctx)
+	note := "up to date with " + g.commit
+	if err != nil {
+		note = "not updated: " + err.Error()
+	}
+	os.MkdirAll(g.dir, 0o755)
+	os.WriteFile(filepath.Join(g.dir, "log.txt"), []byte(time.Now().Format(time.RFC3339)+" "+note+"\n"), 0o644)
 	g.mu.Lock()
 	g.done = true
 	g.mu.Unlock()
@@ -158,15 +167,21 @@ func (g *game) update() error {
 }
 
 func (g *game) fetch(ctx context.Context) error {
-	quick, stop := context.WithTimeout(ctx, 6*time.Second)
+	quick, stop := context.WithTimeout(ctx, 12*time.Second)
 	defer stop()
-	c, err := get(quick, apiBase+"/repos/"+repo+"/commits/"+url.PathEscape(branch), "application/vnd.github.sha", 100)
+	// Ask git itself for the newest commit. GitHub's API allows only 60 requests an hour
+	// per network, so use that only when there is something new.
+	refs, err := get(quick, gitBase+"/"+repo+".git/info/refs?service=git-upload-pack", "", 5<<20)
 	if err != nil {
 		return err
 	}
-	commit := strings.TrimSpace(string(c))
-	if !hashRe.MatchString(commit) {
-		return fmt.Errorf("unexpected commit id")
+	m := regexp.MustCompile(`([0-9a-f]{40}) refs/heads/` + regexp.QuoteMeta(branch) + `\n`).FindSubmatch(refs)
+	if m == nil {
+		return fmt.Errorf("branch %s not found", branch)
+	}
+	commit := string(m[1])
+	if commit == g.commit {
+		return nil
 	}
 	b, err := get(quick, apiBase+"/repos/"+repo+"/git/trees/"+commit+":play?recursive=1", "", 5<<20)
 	if err != nil {
@@ -223,12 +238,12 @@ func (g *game) fetch(ctx context.Context) error {
 		got += f.size
 	}
 	// Everything is here and checked: switch over in one step.
-	s, _ := json.Marshal(saved{g.builtID, files})
+	s, _ := json.Marshal(saved{commit, g.builtID, files})
 	if err := writeFile(filepath.Join(g.dir, "current.json"), s); err != nil {
 		return err
 	}
 	g.mu.Lock()
-	g.files = files
+	g.files, g.commit = files, commit
 	g.mu.Unlock()
 	keep := map[string]bool{}
 	for _, h := range files {
