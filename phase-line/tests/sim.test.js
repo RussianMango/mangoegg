@@ -122,6 +122,10 @@ test('artillery: every kind lands where it should, costs what it says and reload
     for (let i = 0; i < S.cooldown * 10; i++) s.step(); P.points = 999; assert.ok(s.ready(P, k), k + ' reloads'); }
   const s = new Sim({ map }); for (const a of [[0, 0], [0, 0, 'toString'], [0, 0, null], [NaN, 0, 'mortar']]) assert.ok(!s.command(0, 'strike', a));
 });
+test('artillery: a player\'s shells land soon after the call, guided ones in two seconds, and the enemy still waits as before', () => {
+  for (const k in GUNS) for (const team of [0, 1]) { const S = GUNS[k], s = new Sim({ map, setup: { clock: { h: 22, moon: 0, day: 0 } } }); bare(s); s.teams[team].points = 999; assert.ok(s.strike(team, k, 10, 20)); let n = 0; for (;;) { s.step(); n++; if (s.events.some(e => ['boom', 'screen', 'flare'].includes(e.t))) break; assert.ok(n < 200, k); s.events.length = 0; }
+    assert.ok(Math.abs(n / 10 - (team ? S.delay + .6 : S.call)) < .15, `${k} for ${team} landed after ${n / 10}`); assert.ok(S.call < S.delay); } assert.equal(GUNS.guided.call, 2);
+});
 test('artillery: guided shells kill a parked tank, smoke blocks sight, and old saves still load', () => {
   const s = new Sim({ map }); bare(s); const t = s.spawn('tank', 1, 0, 20); s.index(); s.strike(0, 'guided', 0, 20); for (let i = 0; i < 90; i++) s.step(); assert.ok(t.hp <= 0, 'tank left with ' + t.hp);
   const q = new Sim({ map }); q.units = []; q.index(); const had = q.los(-14, 284, 3, -14, 240, 2); q.strike(0, 'smoke', -14, 262); for (let i = 0; i < 80; i++) q.step(); assert.ok(had && !q.los(-14, 284, 3, -14, 240, 2));

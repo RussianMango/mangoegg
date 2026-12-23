@@ -101,15 +101,16 @@ export const WORKS = {
   wire:   { name: 'Barbed wire',   cost: 25,  time: 5,  w: 20, d: 3,  hp: 60, hint: 'Slows infantry to a crawl under your guns. Vehicles crush it.' },
 };
 // Fire support called in from off the map. Each kind reloads on its own.
+// delay is how many seconds the enemy waits for the first shell to be fired; call is how many seconds after a player asks that the first one lands.
 // wide and deep are half the size of the target area in metres; march is how far the fire walks towards the enemy; screen is seconds of smoke. burn is seconds of light from a flare, and its radius is the circle it lights.
 export const GUNS = {
-  mortar:  { name: 'Mortars',         cost: 60,  cooldown: 20, delay: 4,  shells: 10, over: 5,   scatter: 14,  dmg: 26,  radius: 7,  pen: 40,  hint: 'Quick and cheap. Good against infantry in the open.' },
-  barrage: { name: 'Howitzers',       cost: 120, cooldown: 45, delay: 8,  shells: 12, over: 6,   scatter: 26,  dmg: 42,  radius: 10, pen: 90,  hint: 'Heavy shells for groups and bunkers. Pins men in trenches, so storm behind it.' },
-  guided:  { name: 'Guided shells',   cost: 170, cooldown: 40, delay: 6,  shells: 2,  over: 1.2, scatter: 1.5, dmg: 150, radius: 7,  pen: 260, hint: 'Two shells on one exact spot. Destroys a parked tank or a bunker, misses anything that drives off.' },
-  rolling: { name: 'Rolling barrage', cost: 220, cooldown: 70, delay: 8,  shells: 30, over: 15,  wide: 34, deep: 10, march: 110, dmg: 38, radius: 9, pen: 70, hint: 'A wall of shells that walks towards the enemy. Advance behind it.' },
-  rockets: { name: 'Rocket salvo',    cost: 280, cooldown: 90, delay: 10, shells: 40, over: 6,   scatter: 46,  dmg: 36,  radius: 9,  pen: 70,  hint: 'Forty rockets over a wide area. Keep your own troops well clear.' },
-  smoke:   { name: 'Smoke screen',    cost: 40,  cooldown: 25, delay: 4,  shells: 9,  over: 2.5, wide: 44, deep: 4, screen: 30, radius: 11, hint: 'A wall of smoke that blocks the enemy\u2019s view for 30 seconds. Harmless.' },
-  flare:   { name: 'Flare',           cost: 30,  cooldown: 30, delay: 3,  shells: 1,  over: 1,   scatter: 6, burn: 40, radius: 62, hint: 'Lights up a wide circle for 40 seconds. Everyone in it can be seen from as far as by day, and that includes your own troops. Only at night.' },
+  mortar:  { name: 'Mortars',         cost: 60,  cooldown: 20, delay: 4, call: 2,  shells: 10, over: 5,   scatter: 14,  dmg: 26,  radius: 7,  pen: 40,  hint: 'Quick and cheap. Good against infantry in the open.' },
+  barrage: { name: 'Howitzers',       cost: 120, cooldown: 45, delay: 8, call: 4,  shells: 12, over: 6,   scatter: 26,  dmg: 42,  radius: 10, pen: 90,  hint: 'Heavy shells for groups and bunkers. Pins men in trenches, so storm behind it.' },
+  guided:  { name: 'Guided shells',   cost: 170, cooldown: 40, delay: 6, call: 2,  shells: 2,  over: 1.2, scatter: 1.5, dmg: 150, radius: 7,  pen: 260, hint: 'Two shells on one exact spot. Destroys a parked tank or a bunker, misses anything that drives off.' },
+  rolling: { name: 'Rolling barrage', cost: 220, cooldown: 70, delay: 8, call: 4,  shells: 30, over: 15,  wide: 34, deep: 10, march: 110, dmg: 38, radius: 9, pen: 70, hint: 'A wall of shells that walks towards the enemy. Advance behind it.' },
+  rockets: { name: 'Rocket salvo',    cost: 280, cooldown: 90, delay: 10, call: 5, shells: 40, over: 6,   scatter: 46,  dmg: 36,  radius: 9,  pen: 70,  hint: 'Forty rockets over a wide area. Keep your own troops well clear.' },
+  smoke:   { name: 'Smoke screen',    cost: 40,  cooldown: 25, delay: 4, call: 2,  shells: 9,  over: 2.5, wide: 44, deep: 4, screen: 30, radius: 11, hint: 'A wall of smoke that blocks the enemy\u2019s view for 30 seconds. Harmless.' },
+  flare:   { name: 'Flare',           cost: 30,  cooldown: 30, delay: 3, call: 2,  shells: 1,  over: 1,   scatter: 6, burn: 40, radius: 62, hint: 'Lights up a wide circle for 40 seconds. Everyone in it can be seen from as far as by day, and that includes your own troops. Only at night.' },
 };
 export const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.35 };
 

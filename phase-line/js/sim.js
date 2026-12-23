@@ -6,6 +6,7 @@ import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound,
 
 export const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const FALL = 6; // ticks a shell can be seen coming down
 const DT = RULES.dt, alt = u => UNITS[u.type].alt || 0, role = u => UNITS[u.type].role;
 const cool = P => { for (const k in P.strikeCd) if (--P.strikeCd[k] <= 0) delete P.strikeCd[k]; };
 export const FOG_N = 80, FOG_CELL = 8;
@@ -112,10 +113,10 @@ export class Sim {
   fee(k, t = 0) { return t ? GUNS[k].cost : Math.round(GUNS[k].cost * this.guns[0] / 5) * 5; }
   ready(P, k) { return this.prep == null && Object.hasOwn(GUNS, k) && (!GUNS[k].burn || darkness(this.hour) > .15) && P.points >= this.fee(k, P === this.teams[1] ? 1 : 0) && !(P.strikeCd[k] > 0); }
   strike(team, k, x, z, owner) { const P = this.purse(team, owner); if (!this.ready(P, k)) return false; const S = GUNS[k];
-    P.points -= this.fee(k, team); P.strikeCd[k] = S.cooldown * (team ? 1 : this.guns[1]); this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [], owner: owner ?? 0 }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
+    P.points -= this.fee(k, team); P.strikeCd[k] = S.cooldown * (team ? 1 : this.guns[1]); this.strikes.push({ team, k, x, z, at: this.tick + (team ? S.delay / DT : S.call / DT - FALL), left: S.shells, fall: [], owner: owner ?? 0 }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
   // Shells are aimed one at a time and seen falling for a moment before they land.
   shell(q) { const S = GUNS[q.k], done = (S.shells - q.left) / Math.max(1, S.shells - 1), side = q.team ? 1 : -1; let x, z; if (S.scatter) { const a = this.rand() * 6.283, r = S.scatter * Math.sqrt(this.rand()); x = q.x + Math.cos(a) * r; z = q.z + Math.sin(a) * r; } else { x = q.x + (S.screen ? (done * 2 - 1) * S.wide : (this.rand() * 2 - 1) * S.wide); z = q.z + (this.rand() * 2 - 1) * S.deep + side * (S.march || 0) * done; }
-    q.left--; q.at += S.over / S.shells / DT; q.fall.push([x, z, this.tick + 6]); this.emit('fall', { x, z, k: q.k, team: q.team }); }
+    q.left--; q.at += S.over / S.shells / DT; q.fall.push([x, z, this.tick + FALL]); this.emit('fall', { x, z, k: q.k, team: q.team }); }
   burst(q, x, z) { const S = GUNS[q.k]; if (S.burn) { this.flares.push({ x, z, r: S.radius, until: this.tick + S.burn / DT }); return this.emit('flare', { x, z }); } if (!S.screen) return this.blast(x, z, S, S.pen, 40, 0, -1, .8, true, q.k, this.nationOf(q.team, q.owner ?? 0)); this.smokes.push({ x, z, r: S.radius, until: this.tick + S.screen / DT }); this.emit('screen', { x, z }); }
 
   // ---- riding ------------------------------------------------------------
