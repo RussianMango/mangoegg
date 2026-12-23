@@ -34,6 +34,8 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 - **Supply**: units that are not firing recover health and ammunition at base, near a parked supply truck, or at half that speed inside a zone their side holds with no enemy in it.
 - **Vehicles**: every army's vehicles, helicopters and drones are modelled on the real ones, with their own paint and markings (`js/vehicles.js`). Each has a lighter copy that is drawn when the camera is far away.
 - **Damage and wrecks**: shells leave marks where they land. Tracks, engines and guns get knocked out until the crew repairs them. Each type of vehicle has its own way of ending (`js/wrecks.js`, chances in `COOK` and `VENTS` in `js/data.js`).
+- **Day and night**: a campaign turn is a week. You choose the hour your attack goes in, the enemy's is announced with a day and an hour, and the moon changes from week to week. One second of battle is one minute of the day. Night shortens sight, less so for units with good thermal sights, and firing gives a unit away (`js/daylight.js`).
+- **Tracers**: only tracer rounds glow, about one in five from a machine gun, green from Russian guns and red from the others. The rest show where they strike.
 - **Riding**: infantry ride in fighting vehicles, trucks, tanks and transport helicopters, and jump off under fire.
 - **Mobile mode**: Settings on the main menu. Phones start with it on. One bar of four buttons, sheets that slide up, and touch controls: tap to pick, tap to order, hold and drag to pick a group.
 

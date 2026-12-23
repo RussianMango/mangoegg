@@ -1,17 +1,17 @@
 // Explosions, tracers, missiles, smoke, fire, scorch marks and flashes of light.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { shared } from './world.js';
 const MAX = 5000, R = Math.random, rr = (a, b) => a + (b - a) * R();
 
 export class Effects {
   constructor(scene, map) {
-    this.scene = scene; this.map = map; this.parts = []; this.shake = 0; this.beams = []; this.later = []; this.fires = []; this.scale = { value: 800 };
+    this.scene = scene; this.map = map; this.parts = []; this.shake = 0; this.beams = []; this.later = []; this.fires = []; this.dark = 0; this.scale = { value: 800 };
     const g = this.geo = new THREE.BufferGeometry(); this.pos = new Float32Array(MAX * 3); this.col = new Float32Array(MAX * 4); this.dat = new Float32Array(MAX * 3);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(this.col, 4)); g.setAttribute('aDat', new THREE.BufferAttribute(this.dat, 3));
-    this.points = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { sc: this.scale },
+    this.points = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { sc: this.scale, lit: shared.lit },
       vertexShader: 'attribute vec4 aCol;attribute vec3 aDat;varying vec4 c;varying vec2 d;uniform float sc;void main(){c=aCol;d=aDat.yz;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(aDat.x*sc/-p.z,900.);}',
-      fragmentShader: `varying vec4 c;varying vec2 d;float h(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      fragmentShader: `varying vec4 c;varying vec2 d;uniform vec3 lit;float h(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
         void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;float s=d.y*61.;float puff=n(q*2.+s)*.6+n(q*4.5+s)*.4;
-        float a=d.x>.5?pow(1.-r,1.6):smoothstep(1.,.1,r+(puff-.5)*.7)*(1.-smoothstep(.8,1.,r));vec3 k=c.rgb;if(d.x<.5)k*=.62+.75*puff-.28*q.y-.2*q.x;
+        float a=d.x>.5?pow(1.-r,1.6):smoothstep(1.,.1,r+(puff-.5)*.7)*(1.-smoothstep(.8,1.,r));vec3 k=c.rgb;if(d.x<.5)k*=mix(lit,vec3(1.),clamp(max(k.r,k.g)-1.,0.,1.))*(.62+.75*puff-.28*q.y-.2*q.x);
         a*=c.a;gl_FragColor=vec4(k*a,d.x>.5?0.:a);}` })); this.points.frustumCulled = false; this.points.renderOrder = 5; scene.add(this.points);
     this.tr = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), 500); this.tr.setColorAt(0, new THREE.Color()); this.tr.frustumCulled = false; scene.add(this.tr);
     this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight('#ff9a4a', 0, 90, 1.6); l.life = 0; scene.add(l); return l; });
@@ -48,7 +48,8 @@ export class Effects {
 
   update(dt, focus, cam) { this.fx = focus.x; this.fz = focus.z; this.shake *= Math.exp(-dt * 6);
     for (const l of this.later) if ((l.t -= dt) <= 0) { l.f(); l.done = 1; } this.later = this.later.filter(l => !l.done);
-    for (const l of this.lights) { l.life = Math.max(0, l.life - dt); l.intensity = l.life ? l.max * (l.life / l.life0) ** 2 : 0; }
+    for (const l of this.lights) { l.life = Math.max(0, l.life - dt); l.intensity = l.life ? l.max * (l.life / l.life0) ** 2 * (1 + this.dark) : 0; }
+    if (this.dark > .15 && this.fires.length) { const idle = this.lights.filter(l => !l.life), near = this.fires.filter(f => f.life - f.t > 3).sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z)); idle.slice(0, 3).forEach((l, i) => { const f = near[i]; if (!f) return; l.position.set(f.x, f.y + 5, f.z); l.color.set('#ff8a3c'); l.intensity = 330 * this.dark * f.size * Math.min(1, (f.life - f.t) / 8) * (.8 + .2 * Math.sin(f.t * 11 + i * 2) + .12 * Math.sin(f.t * 27)); }); } // burning wrecks light the ground around them
     for (const f of this.fires) { f.t += dt; f.e += dt; const k = f.size * Math.min(1, (f.life - f.t) / 8); if (f.e > .085 && k > 0) { f.e = 0; const x = f.x + rr(-1, 1) * f.size, z = f.z + rr(-1, 1) * f.size; if (f.t < f.life * .6) { this.p(x, f.y + 1, z, 0, rr(3, 6), 0, rr(.35, .7), 2.4 * k, .7, [4, 1.7, .4], [1.4, .2, .03], .9, 1); } this.p(x, f.y + 2, z, 1.6, rr(4, 7), .7, rr(3.4, 6), 1.8 * k, 9 * k, [.05, .045, .04], [.22, .2, .19], .5, 0, .25); } } this.fires = this.fires.filter(f => f.t < f.life);
     const P = this.parts, right = cam.matrixWorld; let n = 0;
     for (let i = 0; i < P.length; i++) { const p = P[i]; p.t += dt; if (p.t >= p.life) continue; const d = Math.exp(-p.drag * dt); p.vx *= d; p.vz *= d; p.vy = p.vy * d - p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (!p.add) { p.x += .9 * dt; } if (p.grav > 1) { const g = this.y(p.x, p.z); if (p.y < g) { p.y = g; p.vy *= -.25; p.vx *= .5; p.vz *= .5; } }

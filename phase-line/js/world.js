@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { MAP, HALF, CELL, N, WORLD, WH, WN, WATER, BRIDGE, BASES, noise, smooth, lerp, clamp, rng } from './map.js';
 import { FOG_N, LAND_N } from './sim.js';
-import { house, trees, Kit } from './models.js'; import { MOODS } from './places.js';
+import { house, trees, Kit } from './models.js'; import { MOODS } from './places.js'; import { daylight } from './daylight.js';
 
-export const shared = { fogMap: { value: null }, landMap: { value: null }, trenchMap: { value: null }, time: { value: 0 } };
+export const shared = { lit: { value: new THREE.Vector3(1, 1, 1) }, fogMap: { value: null }, landMap: { value: null }, trenchMap: { value: null }, time: { value: 0 } };
 export const BLUE = new THREE.Color('#3fa9ff'), RED = new THREE.Color('#ff4a38');
 
 // Adds fog of war to a material; optionally camouflage, wind sway, terrain grain and the front line.
@@ -122,12 +122,20 @@ export function buildWorld(scene, map, renderer) { const { fieldAt, riverDist, l
   const tufts = plant('crop', tuft.done(), cr.filter(q => q[2] !== tc[4]), ([x, z, c]) => { const s = .6 + R() * .6; M4.compose(V.set(x, map.ground(x, z), z), Q.setFromAxisAngle(up, R() * 6), new THREE.Vector3(s, s, s)); K.set(c).multiplyScalar(.8 + R() * .35); if (snow) K.lerp(PALE, snow * .45); }, false);
 
   // Low evening sun, cool sky fill, warm haze.
-  const sunDir = new THREE.Vector3(...mood.dir).normalize(), sun = new THREE.DirectionalLight(mood.sun, mood.power); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .35; scene.add(sun, sun.target); scene.add(new THREE.HemisphereLight(mood.sky, mood.soil, mood.fill));
+  const sunDir = new THREE.Vector3(...mood.dir).normalize(), sun = new THREE.DirectionalLight(mood.sun, mood.power); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .35; scene.add(sun, sun.target); const hemi = new THREE.HemisphereLight(mood.sky, mood.soil, mood.fill); scene.add(hemi);
   scene.fog = new THREE.Fog(mood.fog, 330, 1150);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { d: { value: sunDir }, lo: { value: new THREE.Vector3(...mood.low) }, hi: { value: new THREE.Vector3(...mood.high) }, gl: { value: new THREE.Vector3(...mood.glow) } }, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;uniform vec3 d,lo,hi,gl;void main(){vec3 n=normalize(v);float h=max(n.y,0.),s=max(dot(n,d),0.);vec3 c=mix(lo,hi,pow(h,.45));c+=gl*pow(s,8.)*.6+gl*6.*pow(s,900.);gl_FragColor=vec4(c,1.);}' })); scene.add(sky);
+  // The light at an hour of the day. Without a clock the map keeps the light it was made with.
+  const C = v => new THREE.Color(v), V3 = v => new THREE.Vector3(...v), clear = mood.glow[0] > .5, base = { sun: C(mood.sun), sky: C(mood.sky), soil: C(mood.soil), fog: C(mood.fog), low: V3(mood.low), high: V3(mood.high), glow: V3(mood.glow) }, red = C(clear ? '#ff8f4a' : '#d9b79c'), noon = C(clear ? '#fff0da' : mood.sun), haze = C(clear ? '#d08a63' : '#a08e88'), blue = C(clear ? '#c3cfd8' : mood.fog), S = sky.material.uniforms;
+  let shown = 'none'; const light = c => { const key = c ? Math.round(c.h * 400) + '/' + c.moon : ''; if (key === shown) return; shown = key; const day = c ? daylight(c.h) : 1, moon = c?.moon ?? 0;
+    if (!c) { sunDir.fromArray(mood.dir).normalize(); sun.color.copy(base.sun); sun.intensity = mood.power; hemi.color.copy(base.sky); hemi.groundColor.copy(base.soil); hemi.intensity = mood.fill; scene.fog.color.copy(base.fog); S.lo.value.copy(base.low); S.hi.value.copy(base.high); S.gl.value.copy(base.glow); shared.lit.value.set(1, 1, 1); return; }
+    const a = (c.h - 5) / 15.6 * Math.PI, e = Math.max(0, Math.sin(a)), high = Math.min(1, e / .6), up = Math.max(0, (day - .1) / .9), M = Math.max(0, 1 - day * 10);
+    if (day > .1) { sunDir.set(Math.cos(a) * .85, Math.max(.2, e * .9), mood.dir[2]).normalize(); sun.color.copy(red).lerp(noon, high); sun.intensity = mood.power * up * (.72 + .1 * high); } else { sunDir.set(.5, .78, -.36).normalize(); sun.color.set('#a9c0ee'); sun.intensity = (.75 + 1.75 * moon) * M; }
+    hemi.color.set('#8ea8dc').lerp(base.sky, day); hemi.groundColor.set('#434a5c').lerp(base.soil, day); hemi.intensity = (1.25 + .35 * moon) * (1 - day) + mood.fill * day; const dusk = 1 - high; scene.fog.color.set('#0d1526').lerp(red.clone().copy(blue).lerp(haze, dusk), day);
+    S.lo.value.set(.035, .05, .095).lerp(base.low.clone().lerp(V3(clear ? [.62, .72, .8] : mood.low), high), day); S.hi.value.set(.008, .014, .035).lerp(base.high.clone().lerp(V3(clear ? [.16, .34, .62] : mood.high), high), day); S.gl.value.set(.05 * moon, .07 * moon, .12 * moon).lerp(base.glow, day); const l = .2 + .12 * moon; shared.lit.value.set(l * .8, l * .95, l * 1.35).lerp(V3([1, 1, 1]), day); };
   const tx = (n, d) => { const t = new THREE.DataTexture(d, n, n, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const fogData = new Uint8Array(FOG_N * FOG_N), B = LAND_N * 4, landData = new Uint8Array(B * B); shared.fogMap.value = tx(FOG_N, fogData); shared.landMap.value = tx(B, landData);
-  return { houses, flora, tufts, paint, sun, sunDir, sky, fogData, landData, landRes: B, solid };
+  return { houses, flora, tufts, paint, sun, sunDir, sky, light, fogData, landData, landRes: B, solid };
 }
 // Smooth the coarse ownership grid so the front reads as a flowing line.
 export function softenLand(land, out, B) { const w = (t, i) => i === 0 ? (1 - t) ** 3 / 6 : i === 1 ? (3 * t ** 3 - 6 * t * t + 4) / 6 : i === 2 ? (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6 : t ** 3 / 6, r = LAND_N / B;
