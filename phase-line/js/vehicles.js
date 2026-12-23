@@ -1,13 +1,14 @@
 // Every vehicle, helicopter and drone, modelled on the real one each army uses. They face +x, +z is their right side, and one unit is a little over a metre.
 import * as THREE from 'three'; import { Kit } from './models.js';
 
-let lite = false; const fine = f => { if (!lite) f(); }; // the far copy of a vehicle leaves small things out and rounds more coarsely
+let lite = false, bones = false, sag = 0; const fine = f => { if (!lite) f(); }; // the far copy of a vehicle leaves small things out and rounds more coarsely
 class Rig extends Kit {
+  add(g, color, o) { return bones && o?.camo === .3 ? this : super.add(g, color, o); }
   box(w, h, d, x, y, z, color, o = {}) { return lite && Math.max(w, h, d) < .24 ? this : super.box(w, h, d, x, y, z, color, o); }
   cyl(r, len, x, y, z, color, o = {}) { return lite && Math.max(r * 2, len) < .24 ? this : super.cyl(r, len, x, y, z, color, lite ? { ...o, seg: Math.max(4, Math.ceil((o.seg || 12) * .55)) } : o); }
   side(pts, w, z, color, o = {}) { return super.side(pts, w, z, color, lite ? { ...o, bevel: 0 } : o); }
 }
-const DARK = '#1d1f1f', RUB = '#26272a', BLOCK = '#33343a', STEEL = '#4a4d4c', GLASS = '#1a2c33', LENS = '#5fc7d8', WOOD = '#6d5636', RED = '#74281f', WHITE = '#d9dad2', BLACK = '#17181a', TARP = ['#5a5a44', '#4e5548', '#6a6450'], C = { camo: 1 }, TAU = Math.PI * 2;
+const DARK = '#1d1f1f', RUB = '#26272a', BLOCK = '#33343a', STEEL = '#4a4d4c', GLASS = '#1a2c33', LENS = '#5fc7d8', WOOD = '#6d5636', RED = '#74281f', WHITE = '#d9dad2', BLACK = '#17181a', CLOTH = { camo: .3 }, TARP = ['#5a5a44', '#4e5548', '#6a6450'], C = { camo: 1 }, TAU = Math.PI * 2;
 const both = (z, f) => { f(z, 1); f(-z, -1); }, tone = (c, f) => '#' + new THREE.Color(c).multiplyScalar(f).getHexString();
 
 // ---- solid shapes ----
@@ -42,10 +43,10 @@ const mark = { cross: (k, x, y, z, s, a = .3, rot) => flat(k, plus(a, a * .3), x
   panel: (k, x, y, z, s, w = .55, h = .5) => { k.box(w, h, .04, x, y, z, '#8b7d60'); fine(() => { for (let i = 0; i < 4; i++) k.box(w * .94, .025, .07, x, y - h * .36 + i * h * .24, z, '#5f5541'); }); } };
 
 // ---- running gear ----
-const lathe = (k, pts, seg, x, y, z, s, color) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), lite ? 8 : seg); g.rotateX(s * Math.PI / 2); return k.add(g, color, { at: [x, y, z] }); };
+const lathe = (k, pts, seg, x, y, z, s, color, o = {}) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), lite ? 8 : seg); g.rotateX(s * Math.PI / 2); return k.add(g, color, { at: [x, y, z], ...o }); };
 // Outline of a disc from its middle outwards, distance along the axle second.
-function wheel(k, x, y, r, w, z, { hub = STEEL, rim = .6, bolts = 5, chunky = 0 } = {}) { const s = Math.sign(z); k.as([x, y, r, 1], () => { const h = w / 2; lathe(k, lite ? [[r, -h], [r, h * .7], [r * rim, h]] : [[r * .9, -h], [r, -h * .6], [r, h * .55], [r * .92, h], [r * rim, h * .92]], 14, x, y, z, s, RUB); lathe(k, lite ? [[r * rim, h * .95], [0, h * .7]] : [[r * rim, h * .92], [r * rim * .86, h * .45], [r * .3, h * .6], [r * .24, h * 1.05], [0, h * 1.08]], 10, x, y, z, s, hub);
-  fine(() => { for (let i = 0; i < bolts; i++) { const a = i / bolts * TAU; k.add(new THREE.PlaneGeometry(r * .15, r * .15), DARK, { at: [x + Math.cos(a) * r * rim * .68, y + Math.sin(a) * r * rim * .68, z + s * (h * .62 + .012)], rot: [0, s > 0 ? 0 : Math.PI, 0] }); } if (chunky) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.box(r * .1, r * .16, w * .96, x + Math.cos(a) * r, y + Math.sin(a) * r, z, BLOCK, { rot: [0, 0, a - Math.PI / 2 + Math.PI / 2] }); } }); }); }
+function wheel(k, x, y, r, w, z, { hub = STEEL, rim = .6, bolts = 5, chunky = 0 } = {}) { const s = Math.sign(z); k.as([x, y, r, 1], () => { const h = w / 2, tyre = chunky ? CLOTH : {}; if (chunky) sag = r * (1 - rim); /* tyres burn off and leave the rims */ if (chunky && bones) k.cyl(r * rim, w * .8, x, y, z, STEEL, { axis: 'z', seg: 10 }); else lathe(k, lite ? [[r, -h], [r, h * .7], [r * rim, h]] : [[r * .9, -h], [r, -h * .6], [r, h * .55], [r * .92, h], [r * rim, h * .92]], 14, x, y, z, s, RUB, tyre); lathe(k, lite ? [[r * rim, h * .95], [0, h * .7]] : [[r * rim, h * .92], [r * rim * .86, h * .45], [r * .3, h * .6], [r * .24, h * 1.05], [0, h * 1.08]], 10, x, y, z, s, hub);
+  fine(() => { for (let i = 0; i < bolts; i++) { const a = i / bolts * TAU; k.add(new THREE.PlaneGeometry(r * .15, r * .15), DARK, { at: [x + Math.cos(a) * r * rim * .68, y + Math.sin(a) * r * rim * .68, z + s * (h * .62 + .012)], rot: [0, s > 0 ? 0 : Math.PI, 0] }); } if (chunky && !bones) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.box(r * .1, r * .16, w * .96, x + Math.cos(a) * r, y + Math.sin(a) * r, z, BLOCK, { rot: [0, 0, a], ...tyre }); } }); }); }
 const axles = (k, xs, r, w, z, o) => { for (const x of xs) both(z, q => wheel(k, x, r, r, w, q, o)); };
 // A track: [x, y, radius] of the front and rear end wheels, then the row of road wheels between x0 and x1.
 function track(k, { f, b, n, x0, x1, r, z, w = .56, hub = '#565a50', gap = 0, returns = 0 }) { const y0 = .04, loop = g => { const P = [[x0 - .1, y0 + g], [x1 + .1, y0 + g]], arc = ([cx, cy, cr], a, e) => { for (let i = 0; i < 4; i++) { const t = a + (e - a) * i / 3; P.push([cx + Math.cos(t) * (cr + .07 - g), cy + Math.sin(t) * (cr + .07 - g)]); } }; arc(f, -.9, Math.PI / 2); arc(b, Math.PI / 2, Math.PI + .9); return P; }, mid = (f[1] + .2) / 2 + .05;
@@ -54,7 +55,7 @@ function track(k, { f, b, n, x0, x1, r, z, w = .56, hub = '#565a50', gap = 0, re
     fine(() => { for (let i = 0; i < returns; i++) wheel(k, x0 + (x1 - x0) * (i + .5) / returns, f[1] + f[2] - .12, .1, w * .7, q, { hub, bolts: 0 }); }); }); }
 
 // ---- fittings ----
-const gun = (k, x, y, len, r, z = 0, { col = STEEL, evac, bands = 0, brake, sleeve, travel = 1, ref } = {}) => k.as([travel, 0, 0, 3], () => { const camo = col === STEEL || col === DARK ? 0 : 1, a = { axis: 'x' }; k.cyl(r * 1.12, len, x + len / 2, y, z, col, { ...a, r2: r * .9, camo, seg: 10 }); if (evac) k.cyl(r * 1.6, len * .16, x + len * evac, y, z, tone(col, .85), { ...a, camo, seg: 10 }); fine(() => { for (let i = 1; i <= bands; i++) k.cyl(r * 1.24, .05, x + len * i / (bands + 1), y, z, DARK, { ...a, seg: 10 }); });
+const gun = (k, x, y, len, r, z = 0, { col = STEEL, evac, bands = 0, brake, sleeve, travel = 1, ref } = {}) => k.as([travel, x, y, 3], () => { const camo = col === STEEL || col === DARK ? 0 : 1, a = { axis: 'x' }; k.cyl(r * 1.12, len, x + len / 2, y, z, col, { ...a, r2: r * .9, camo, seg: 10 }); if (evac) k.cyl(r * 1.6, len * .16, x + len * evac, y, z, tone(col, .85), { ...a, camo, seg: 10 }); fine(() => { for (let i = 1; i <= bands; i++) k.cyl(r * 1.24, .05, x + len * i / (bands + 1), y, z, DARK, { ...a, seg: 10 }); });
   if (sleeve) k.cyl(r * 1.9, len * sleeve, x + len * sleeve / 2, y, z, STEEL, { ...a, seg: 8 }); if (brake) { k.cyl(r * brake, .3, x + len, y, z, DARK, { ...a, seg: 8 }); fine(() => k.box(.06, r * brake * 2.1, r * brake * 2.1, x + len, y, z, STEEL)); } else k.cyl(r * .72, .02, x + len + .01, y, z, BLACK, { ...a, seg: 8 }); if (ref) k.box(.12, .1, .12, x + len - .1, y + r + .03, z, DARK); });
 const smokes = (k, x, y, z, n = 4, { rows = 1, yaw = .35, up = .7 } = {}) => both(z, (q, s) => { if (lite) return k.box(n / rows * .16, .2, .14, x, y, q, DARK); for (let i = 0; i < n; i++) k.cyl(.062, .3, x - (i % (n / rows)) * .15, y + (i / (n / rows) | 0) * .16, q + s * (i % (n / rows)) * .05, '#2d302c', { rot: [0, -s * yaw, -up], seg: 6 }); });
 const hatch = (k, x, y, z, r, col, { scopes = 0, open } = {}) => { k.cyl(r, .1, x, y + .05, z, col, { ...C, seg: 14 }); k.cyl(r * .78, .06, x, y + .12, z, tone(col, 1.15), { ...C, seg: 12 }); fine(() => { k.box(.05, .05, r * .8, x - r * .3, y + .17, z, DARK); for (let i = 0; i < scopes; i++) { const a = i / scopes * TAU + .3; k.box(.1, .1, .16, x + Math.cos(a) * r, y + .13, z + Math.sin(a) * r, DARK, { rot: [0, -a, 0] }).box(.02, .06, .12, x + Math.cos(a) * (r + .055), y + .14, z + Math.sin(a) * (r + .055), LENS, { rot: [0, -a, 0] }); } }); if (open) k.cyl(r * .85, .07, x - r * 1.15, y + r * .8, z, col, { ...C, rot: [0, 0, 1.35], seg: 12 }); };
@@ -270,7 +271,7 @@ Object.assign(build, {
 // Frame, wheels, load bed with a canvas roof on hoops. Each truck then gets its own cab.
 function bed(h, col, { L, xs, r = .6, front, tarp = '#6b6a4c', w = 2.3, high = 1.5, y = 1.3, boards }) { const e = L / 2, m = (front - e) / 2, l = front + e; axles(h, xs, r, .46, w / 2 - .12, { hub: tone(col, .8), chunky: 1, bolts: 8 }); both(.42, q => h.box(L - .3, .24, .16, -.1, .95, q, BLACK)); for (const x of xs) h.cyl(.16, w - .9, x, r, 0, DARK, { axis: 'z', seg: 6 }); h.box(l, .16, w, m, y, 0, tone(col, .85), C);
   both(w / 2, (q, s) => { for (let i = 0; i < 4; i++) h.box(l / 4 - .04, .5, .07, front - l / 8 - i * l / 4, y + .32, q, boards ? (i % 2 ? '#6b5f3f' : '#74683f') : tone(col, i % 2 ? .95 : 1.06), C); fine(() => { for (let i = 0; i < 2; i++) h.box(l, .03, .09, m, y + .2 + i * .22, q, tone(col, .75), C); }); }); h.box(.07, .5, w, -e, y + .32, 0, col, C);
-  const Y = y + .58, ring = [[1.1, 0], [1.1, high * .62], [.82, high * .9], [.4, high]]; spine(h, [[-e + .02, ring.map(([a, b]) => [a * w / 2.34, Y + b])], [front - .04, ring.map(([a, b]) => [a * w / 2.34, Y + b])]], tarp, { camo: 0 }); fine(() => { for (let i = 0; i <= 4; i++) { const x = -e + .06 + (l - .14) * i / 4; both(1, (q, s) => { for (let j = 1; j < 4; j++) rod(h, [x, Y + ring[j - 1][1], s * ring[j - 1][0] * w / 2.34], [x, Y + ring[j][1], s * ring[j][0] * w / 2.34], .035, tone(tarp, .75), 4); }); h.box(.06, .05, .8 * w / 2.34, x, Y + high, 0, tone(tarp, .75)); } }); h.box(.03, high * .6, w * .6, -e - .01, Y + high * .36, 0, tone(tarp, .55));
+  const Y = y + .58, ring = [[1.1, 0], [1.1, high * .62], [.82, high * .9], [.4, high]]; spine(h, [[-e + .02, ring.map(([a, b]) => [a * w / 2.34, Y + b])], [front - .04, ring.map(([a, b]) => [a * w / 2.34, Y + b])]], tarp, CLOTH); fine(() => { for (let i = 0; i <= 4; i++) { const x = -e + .06 + (l - .14) * i / 4; both(1, (q, s) => { for (let j = 1; j < 4; j++) rod(h, [x, Y + ring[j - 1][1], s * ring[j - 1][0] * w / 2.34], [x, Y + ring[j][1], s * ring[j][0] * w / 2.34], .035, tone(tarp, .75), 4); }); h.box(.06, .05, .8 * w / 2.34, x, Y + high, 0, tone(tarp, .75)); } }); h.box(.03, high * .6, w * .6, -e - .01, Y + high * .36, 0, tone(tarp, .55), CLOTH);
   tails(h, -e - .02, 1.05, .9); flaps(h, xs[0] - r - .1, .7, w / 2 - .15, .42); both(w / 2 - .25, (q, s) => { const x = front - .9; h.cyl(.26, .9, x, .85, q, s > 0 ? '#3d4038' : tone(col, .8), { axis: 'x', seg: 10 }); }); }
 const door = (h, x, y, z, s, w, d, col) => { h.box(w, d, .05, x, y, z, tone(col, 1.07), C); fine(() => h.box(.16, .04, .04, x - w * .3, y + d * .2, z + s * .04, DARK)); };
 
@@ -351,4 +352,18 @@ const HELO = '#4a4d3c';
 Object.assign(coats, { apache: [HELO, 1], griffon: ['#4c5540', 1], ka52: ['#4d5352', 1], gepard: ['#5f6b48', 2], gepardUa: ['#5f6b48', 2] });
 
 const memo = new Map(), MOVING = ['hull', 'turret', 'rotor', 'tail'];
-export function vehicle(look, paint, far = false) { const key = look + paint + far; if (memo.has(key)) return memo.get(key); lite = far; let m; try { m = build[look](paint); } finally { lite = false; } const o = { ...m }; for (const k of MOVING) if (m[k]) o[k] = m[k].done(); memo.set(key, o); return o; }
+// burnt: what fire leaves, without canvas or tyres. sag is how far it then sinks onto its rims.
+export function vehicle(look, paint, far = false, burnt = false) { const key = look + paint + far + burnt; if (memo.has(key)) return memo.get(key); lite = far; bones = burnt; sag = 0; let m; try { m = build[look](paint); } finally { lite = bones = false; } const o = { ...m, sag }; for (const k of MOVING) if (m[k]) o[k] = m[k].done(); memo.set(key, o); return o; }
+
+// ---- what comes off ----
+const DIRT = '#3a3733';
+export const loose = {
+  wheel: () => { const h = new Rig(); h.cyl(.36, .26, 0, .13, 0, RUB, { seg: 12 }).cyl(.22, .3, 0, .13, 0, STEEL, { seg: 10 }); return h.done(); },
+  plate: () => { const h = new Rig(); h.box(1.05, .07, .62, 0, .08, 0, DIRT, { rot: [0, 0, .09] }).box(.32, .07, .5, .6, .16, .02, DIRT, { rot: [0, .2, .5] }); return h.done(); },
+  scrap: () => { const h = new Rig(); h.box(.42, .24, .3, 0, .12, 0, '#2b2a28', { rot: [.2, .5, .1] }).cyl(.05, .8, .1, .1, .1, STEEL, { rot: [.3, .4, 1.4], seg: 5 }); return h.done(); },
+  blade: () => { const h = new Rig(); h.box(3.4, .05, .34, 0, .06, 0, '#24282c', { rot: [0, 0, .02] }).box(.5, .05, .34, 1.9, .16, .04, '#24282c', { rot: [0, .1, .5] }); return h.done(); },
+};
+// A track that has come off, laid out along the ground from the front wheel backwards.
+let belt; export function thrown() { if (belt) return belt; const h = new Rig(); let x = 2.7, z = 0, a = 0; for (let i = 0; i < 17; i++) { a = Math.sin(i * .55) * .28 + (i > 11 ? (i - 11) * .16 : 0); h.box(.36, .1, .56, x, .07 + (i % 5 === 2 ? .05 : 0), z, '#34353a', { rot: [0, a, (i % 3 - 1) * .07] }); h.box(.1, .09, .14, x, .16, z, STEEL, { rot: [0, a, 0] }); x -= Math.cos(a) * .4; z += Math.sin(a) * .4; } return belt = h.done(); }
+// The hole a turret leaves behind: a rim round a dark well.
+let well; export function ring() { if (well) return well; const h = new Rig(); h.cyl(1.05, .2, 0, .08, 0, STEEL, { seg: 18 }); h.add(new THREE.CircleGeometry(.92, 18).rotateX(-Math.PI / 2), '#040404', { at: [0, .2, 0], camo: .48 }); return well = h.done(); }

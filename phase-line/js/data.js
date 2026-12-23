@@ -56,6 +56,12 @@ export const UNITS = {
             hint: 'Rearms and repairs units parked nearby, and carries the material for trenches and bunkers.' },
 };
 
+// How likely each vehicle's own ammunition is to throw its turret off when it is destroyed. Tanks that carry
+// their shells in a ring under the crew are the worst; the Abrams and the K2 keep most of theirs behind panels that vent the blast.
+export const COOK = { t64: .72, t90m: .6, bmp3: .6, nona: .5, rak: .3, btr4: .25, tunguska: .25, shilka: .25, leo2a4m: .22, leo2a7: .15, bradley: .15, gepard: .15, gepardUa: .15, rosomak: .15, lav6: .12, k2: .08, puma: .08, abrams: .03 };
+export const VENTS = new Set(['abrams', 'k2', 'leo2a7', 'leo2a4m']);
+// Parts that can be knocked out. The crew mend them in this many seconds once it is quiet, or three times as fast with a truck, a held zone or the base.
+export const FAULTS = [{ bit: 1, name: 'Track thrown', wheel: 'Wheel shot out', time: 24 }, { bit: 2, name: 'Engine hit', time: 20 }, { bit: 4, name: 'Gun knocked out', time: 16 }];
 export const RULES = {
   dt: 0.1, cap: 30, tickets: 500, startPoints: 1000, foePoints: 700,
   baseIncome: 3.6, objIncome: 0.9, landIncome: 3.3, bleed: 0.16, landBleed: 3.2, arrive: 5,

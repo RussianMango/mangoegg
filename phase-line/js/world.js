@@ -9,20 +9,21 @@ export const BLUE = new THREE.Color('#3fa9ff'), RED = new THREE.Color('#ff4a38')
 
 // Adds fog of war to a material; optionally camouflage, wind sway, terrain grain and the front line.
 // `own` holds the values that differ per vehicle: how far each side has rolled, barrel recoil, paint scheme.
-export const parts = (camo = 0) => ({ roll: { value: new THREE.Vector2() }, kick: { value: 0 }, scheme: { value: camo } }), still = parts();
-export function dress(mat, { fow = true, camo = false, sway = false, ground = false, water = false } = {}, own = still) {
-  mat.customProgramCacheKey = () => [fow, camo, sway, ground, water].join();
+// wear: how far the paint has burnt away, how hard it still glows, which track is gone (1 right, -1 left) and how sooty it is. marks: where shells struck.
+export const MARKS = 6, parts = (camo = 0) => ({ wear: { value: new THREE.Vector4() }, droop: { value: 0 }, marks: { value: Array.from({ length: MARKS }, () => new THREE.Vector4()) }, roll: { value: new THREE.Vector2() }, kick: { value: 0 }, scheme: { value: camo } }), still = parts();
+export function dress(mat, { fow = true, camo = false, sway = false, ground = false, water = false, wear = false } = {}, own = still) {
+  mat.customProgramCacheKey = () => [fow, camo, sway, ground, water, wear].join();
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { fogMap: shared.fogMap, landMap: shared.landMap, uTime: shared.time, trenchMap: shared.trenchMap, uRoll: own.roll, uKick: own.kick, uScheme: own.scheme });
-    s.vertexShader = 'varying vec3 vW; varying vec3 vO; uniform float uTime;\n' + (camo ? 'attribute float camo; attribute vec4 part; uniform vec2 uRoll; uniform float uKick; varying float vCamo; varying vec3 vBelt;\n' : '') + s.vertexShader
+    Object.assign(s.uniforms, { fogMap: shared.fogMap, landMap: shared.landMap, uTime: shared.time, trenchMap: shared.trenchMap, uRoll: own.roll, uKick: own.kick, uScheme: own.scheme, ...(wear && { uWear: own.wear, uDroop: own.droop, uMarks: own.marks }) });
+    s.vertexShader = 'varying vec3 vW; varying vec3 vO; uniform float uTime;\n' + (camo ? 'attribute float camo; attribute vec4 part; uniform vec2 uRoll; uniform float uKick; varying float vCamo; varying vec3 vBelt;\n' : '') + (wear ? 'uniform vec4 uWear; uniform float uDroop;\n' : '') + s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vO=position; ${camo ? `vCamo=camo; { float ro=position.z<0.?uRoll.x:uRoll.y; vBelt=vec3(0.);
         if(part.w>4.5){ float an=uTime*part.z; vec2 q=transformed.yz; transformed.yz=mat2(cos(an),sin(an),-sin(an),cos(an))*q; }
         else if(part.w>3.5){ float an=uTime*part.z; vec2 q=transformed.xz-part.xy; transformed.xz=part.xy+vec2(q.x*cos(an)-q.y*sin(an),q.x*sin(an)+q.y*cos(an)); }
-        else if(part.w>2.5) transformed.x-=uKick*part.x;
-        else if(part.w>1.5) vBelt=vec3(1.,position.y>part.x?-ro:ro,0.);
+        else if(part.w>2.5){ transformed.x-=uKick*part.x; ${wear ? 'vec2 q=transformed.xy-part.yz; transformed.xy=part.yz+vec2(q.x*cos(uDroop)+q.y*sin(uDroop),q.y*cos(uDroop)-q.x*sin(uDroop));' : ''} }
+        else if(part.w>1.5){ vBelt=vec3(1.,position.y>part.x?-ro:ro,0.); ${wear ? 'if(uWear.z*position.z>0.) transformed=vec3(0.,.4,0.);' : ''} }
         else if(part.w>.5){ float an=-ro/part.z; vec2 q=transformed.xy-part.xy; transformed.xy=part.xy+vec2(q.x*cos(an)-q.y*sin(an),q.x*sin(an)+q.y*cos(an)); } }` : ''} ${sway ? `{ float ph=0.; \n#ifdef USE_INSTANCING\n ph=instanceMatrix[3][0]*.13+instanceMatrix[3][2]*.17;\n#endif\n float k=smoothstep(.5,7.,position.y); transformed.x+=sin(uTime*1.5+ph)*k*.22; transformed.z+=cos(uTime*1.1+ph)*k*.15; }` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n { vec4 w=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n w=instanceMatrix*w;\n#endif\n vW=(modelMatrix*w).xyz; }`);
-    s.fragmentShader = `varying vec3 vW; varying vec3 vO; uniform float uTime; uniform sampler2D fogMap; uniform sampler2D landMap; ${camo ? 'varying float vCamo; varying vec3 vBelt; uniform float uScheme;' : ''} uniform sampler2D trenchMap;
+    s.fragmentShader = `varying vec3 vW; varying vec3 vO; uniform float uTime; uniform sampler2D fogMap; uniform sampler2D landMap; ${camo ? 'varying float vCamo; varying vec3 vBelt; uniform float uScheme;' : ''} ${wear ? `uniform vec4 uWear; uniform vec4 uMarks[${MARKS}];` : ''} uniform sampler2D trenchMap;
       float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
       float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -37,9 +38,14 @@ export function dress(mat, { fow = true, camo = false, sway = false, ground = fa
             if(uScheme>9.5){ vec2 y=e*24., i=floor(y), o=fract(y)-.5-.3*(vec2(h1(i+1.),h1(i+7.))-.5); bool d=dot(o,o)<.17; vec2 w=(d?i+.5:y)*.52; float j=d?.34*(h1(i+3.)-.5):0.; m=n2(w*1.2+57.)+j>.73?vec3(.06,.06,.1):(n2(w.yx*.9+31.)+j>.665?vec3(.42,.26,.27):(n2(w+3.)+j>.5?vec3(.15,.23,.23):(n2(w*.8+80.)+j>.42?vec3(.36,.57,.5):vec3(1.)))); av=vec3(.45,.49,.46); f=smoothstep(.03,.1,length(abs(emX)+abs(emY))); } k*=mix(m,av,f); }
           diffuseColor.rgb=k*(.84+.3*n2(vO.xz*7.+vO.y*6.)); float mud=smoothstep(1.3,.2,vO.y)*.35*n2(q*3.); if(uScheme>.5&&uScheme<4.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.15,.1),mud); }
           if(vBelt.x>.5) diffuseColor.rgb*=.55+1.1*step(.5,fract((vO.x+vBelt.y)*2.6));` : ''}
+        ${wear ? `float glow=0.; { vec3 coal=vec3(.024,.022,.021); float s=n2(vO.xz*1.25+vO.y*1.1)*.52+n2(vO.zy*4.6+vO.x*3.7)*.3+n2(vO.xz*13.+vO.y*11.)*.18, edge=uWear.x*1.35-s; bool hole=vCamo>.46&&vCamo<.49;
+          if(uWear.w>0.) diffuseColor.rgb=mix(diffuseColor.rgb,coal,uWear.w*.8*smoothstep(.75-.5*uWear.w,.95-.3*uWear.w,s+.18));
+          for(int i=0;i<${MARKS};i++){ vec4 m=uMarks[i]; float r=abs(m.w); if(r<.01) continue; float d=distance(vO,m.xyz)/r; if(d>1.6) continue; d+=(n2(vO.xy*4.+vO.z*3.7)-.5)*.45; if(m.w>0.){ diffuseColor.rgb=mix(diffuseColor.rgb,coal,.975*(1.-smoothstep(.6,1.2,d))); if(d<.2) diffuseColor.rgb=d<.12?vec3(.003):vec3(.16,.14,.12); } else diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.195,.185),.8*(1.-smoothstep(.45,.75,d))); }
+          if(uWear.x>0.){ if(vCamo>.2&&vCamo<.45&&edge>.05) discard; float f1=n2(vO.xz*17.+vO.y*15.),r=n2(vO.xy*1.5+vO.z*1.8+31.)*.5+n2(vO.zy*6.3+vO.x*5.1)*.3+f1*.2,p=n2(vO.xz*2.1+vO.y*1.8+50.)*.6+f1*.4; vec3 ch=mix(coal*1.6,mix(vec3(.075,.043,.03),vec3(.135,.08,.052),f1),smoothstep(.36,.68,r)); ch=mix(ch,vec3(.17,.165,.155),smoothstep(.56,.84,p)*.55); if(!hole) diffuseColor.rgb=mix(diffuseColor.rgb,ch,smoothstep(-.12,.14,edge));
+            glow=hole?uWear.y*.5*smoothstep(.3,.8,n2(vO.xz*2.6+uTime*.8)):uWear.y*((1.-smoothstep(0.,1.3*fwidth(edge)+.006,abs(edge-.02)))*.32+smoothstep(.66,.86,n2(vO.xz*6.1+vO.y*5.+uTime*.3))*smoothstep(0.,.3,edge)*.07); } }` : ''}
         ${ground ? `{ vec2 uvT=vW.xz/${MAP.toFixed(1)}+.5; if(all(greaterThan(uvT,vec2(0.)))&&all(lessThan(uvT,vec2(1.)))&&texture2D(trenchMap,uvT).r*4.<1.12) discard; } { float g=n2(vW.xz*2.6)*.5+n2(vW.xz*7.)*.3+n2(vW.xz*.6)*.2; diffuseColor.rgb*=.72+.56*g; }` : ''}
         ${water ? `{ vec2 q=vW.xz*vec2(.5,1.1); float a=n2(q*.35+vec2(uTime*.3,0.)),b=n2(q*1.3-vec2(uTime*.5,uTime*.15)),c=n2(q*3.7+vec2(uTime*.9,uTime*.3)); float r=a*.45+b*.33+c*.22; diffuseColor.rgb*=.8+.45*r; diffuseColor.rgb+=vec3(.5,.42,.3)*smoothstep(.66,.86,r)*.5; }` : ''}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n ${camo ? 'if(vCamo>5.) totalEmissiveRadiance+=vec3(2.6,1.25,.38);' : ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n ${camo ? `if(vCamo>5.${wear ? '&&uWear.x<.2' : ''}) totalEmissiveRadiance+=vec3(2.6,1.25,.38);` : ''} ${wear ? 'totalEmissiveRadiance+=vec3(2.4,.62,.1)*glow;' : ''}`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         { float cl=n2(vW.xz*.0075+vec2(uTime*.02,uTime*.008))*.7+n2(vW.xz*.019-vec2(uTime*.03,0.))*.3; gl_FragColor.rgb*=mix(.78,1.08,smoothstep(.36,.6,cl)); }
         vec2 uvF=vW.xz/${MAP.toFixed(1)}+.5; float inside=step(0.,uvF.x)*step(uvF.x,1.)*step(0.,uvF.y)*step(uvF.y,1.);

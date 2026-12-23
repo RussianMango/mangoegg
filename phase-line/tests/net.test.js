@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim } from '../js/sim.js'; import { think } from '../js/ai.js'; import { Net } from '../js/net.js'; import { createMap } from '../js/map.js';
+import { Sim } from '../js/sim.js'; import { think } from '../js/ai.js'; import { Net } from '../js/net.js'; import { createMap } from '../js/map.js'; import { UNITS } from '../js/data.js';
 const map = createMap();
 // A stand-in for the room: late, lossy, and strict about message size.
 function bus(loss = .12) { const all = new Map(), q = []; let biggest = 0, sent = 0; const later = f => q.push([3 + (Math.random() * 3 | 0), f]);
@@ -47,4 +47,8 @@ test('co-op: friends are sent the host\'s campaign, and only a sound one is show
   const { begin, glance } = await import('../js/campaign.js'), c = begin({ nation: 'usa', enemy: 'russia', seed: 3 }), b = bus(), A = player(b, 'aaa', true), B = player(b, 'bbb'), got = []; let table = null; A.net.hooks.table = () => table; B.net.hooks.campaign = x => got.push(x); run(b, [A, B], 40); assert.ok(got.length && got.at(-1) === null);
   c.news = Array(8).fill('x'.repeat(200)); while (c.army.length < 15) c.army.push(['tank', 9]); table = { ...c, o: 1 }; A.net.soon(); run(b, [A, B], 40); assert.deepEqual(glance(got.at(-1)).held, c.held); assert.equal(glance(got.at(-1)).army.length, 15); assert.ok(b.stats().biggest <= 4096);
   for (const bad of [null, 5, {}, { ...c, nation: 'constructor' }, { ...c, army: [['toString', 1]] }, { ...c, army: [['usa.tank', 1]] }, { ...c, army: 'x' }]) assert.equal(glance(bad), null); assert.equal(glance({ ...c, threat: { from: 'x', to: 'lipova' }, battle: '__proto__', news: [{}, 'ok'] }).news.length, 1);
+});
+test('co-op: thrown tracks, repairs and the way a wreck ended reach the other player', () => {
+  const b = bus(0), A = player(b, 'aaa', true), B = player(b, 'bbb'); run(b, [A, B], 20); A.net.start('normal'); run(b, [A, B], 60); const t = A.sim.units.find(u => u.team === 0 && ['track', 'wheel'].includes(UNITS[u.type].move)); Object.assign(t, { fault: 5, lost: -1, fix: .5, sup: 99 }); const mend = A.sim.mend; A.sim.mend = () => {}; run(b, [A, B], 60);
+  const v = B.sim.byId.get(t.id); assert.equal(v.fault, 5); assert.equal(v.lost, -1); assert.ok(Math.abs(v.fix - .5) < .02); A.sim.mend = mend; A.sim.ending = () => 2; A.sim.hurt(t, 9999, 0); run(b, [A, B], 60); assert.equal(B.sim.wrecks.find(w => w.id === t.id)?.k, 2);
 });
