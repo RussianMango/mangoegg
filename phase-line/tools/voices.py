@@ -1,6 +1,6 @@
 """Records the soldiers' voices, one sound file per nation. Speech comes from Piper voices whose recordings are in the public domain (CC0):
 "denis" and "dmitri" for Russian, "mykyta" and "tetiana" for Ukrainian, "joe", "bryce", "norman" and "kristin" for English, "mc_speech" and "gosia" for Polish, "john" too for the Americans,
-"thorsten" for German (angry when he shouts), and "pierre" for French, which is
+"issai" for Kazakh (KazakhTTS2 by ISSAI, Nazarbayev University, CC BY 4.0, which asks to be credited), "thorsten" for German (angry when he shouts), and "pierre" for French, which is
 the exception: UPMC Pierre, recorded by Pierre Chauvin, is CC BY-SA 4.0, so the French recordings carry that licence too. They are reshaped into six people and, for shouts, pushed higher,
 brighter and rougher. Every line is spoken several times; a speech recogniser listens to each take and the clearest one is kept.
 
@@ -10,6 +10,7 @@ brighter and rougher. Every line is spoken several times; a speech recogniser li
     de/de_DE-thorsten_emotional-medium, ca/en_US-{joe,bryce,norman,john,kristin}-medium, ca/fr_FR-upmc-medium: tts-models/vits-piper- and the same name
     pl/pl_PL-{mc_speech,gosia}-medium: tts-models/vits-piper- and the same name
     uk-ukrainian_tts-medium: tts-models/vits-piper-uk_UA-ukrainian_tts-medium      asr-uk: asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+    kk/vits-piper-kk_KZ-issai-high: tts-models/ and the same name      kk/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12: asr-models/ and the same name
   python voices.py ukraine MODELS WORK part 4      for part 0 to 3, then      python voices.py ukraine MODELS WORK join OUT
 """
 import sys, os, re, json, unicodedata, glob, difflib, subprocess, numpy as np, scipy.signal as sg
@@ -20,10 +21,11 @@ MEN = {'russia': [('denis', 1.0, 1.0), ('dmitri', 1.0, 1.04), ('denis', .93, .86
        'canada': [('joe', 1.0, 1.0), ('pierre', 1.0, 1.03), ('pierre', .93, .88), ('bryce', 1.0, 1.05), ('norman', .97, .9), ('kristin', 1.0, 1.5)],
        'poland': [('mc_speech', 1.03, .94), ('mc_speech', 1.0, 1.0), ('mc_speech', .92, .86), ('mc_speech', 1.05, 1.13), ('mc_speech', .97, 1.07), ('gosia', 1.0, 1.5)],
        'usa': [('joe', 1.0, .98), ('bryce', .97, .94), ('norman', 1.03, 1.04), ('john', 1.0, 1.0), ('joe', .92, .85), ('kristin', 1.0, 1.52)],
-       'nato': [('thorsten', 1.0, 1.0), ('thorsten', .92, .86), ('thorsten', 1.06, 1.13), ('john', 1.0, 1.0), ('thorsten', .96, 1.06), ('kristin', 1.0, 1.48)]}
-SECOND = {('canada', 'pierre'), ('nato', 'john'), ('nato', 'kristin')}  # speakers of an army's second language
+       'nato': [('thorsten', 1.0, 1.0), ('thorsten', .92, .86), ('thorsten', 1.06, 1.13), ('john', 1.0, 1.0), ('thorsten', .96, 1.06), ('kristin', 1.0, 1.48)],
+       'kazakhstan': [('issai_m2', 1.0, 1.0), ('issai_m1', 1.0, .95), ('issai_m2', .93, .87), ('issai_m1', 1.05, 1.1), ('dmitri', 1.0, 1.03), ('issai_f1', 1.0, 1.5)]}
+SECOND = {('canada', 'pierre'), ('nato', 'john'), ('nato', 'kristin'), ('kazakhstan', 'dmitri')}  # speakers of an army's second language
 PACE = {'joe': 1.12, 'thorsten': 1.3, 'john': 1.36, 'gosia': 1.38, 'mc_speech': 1.12, 'bryce': 1.5, 'norman': 1.28, 'kristin': 1.3}  # slow talkers, hurried along
-PIPER = {'denis': 'denis/ru_RU-denis-medium', 'dmitri': 'dmitri/ru_RU-dmitri-medium', 'pierre': 'ca/fr_FR-upmc-medium/fr_FR-upmc-medium', 'thorsten': 'de/de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium', **{v: f'ca/en_US-{v}-medium/en_US-{v}-medium' for v in ('joe', 'bryce', 'norman', 'john', 'kristin')}, **{v: f'pl/pl_PL-{v}-medium/pl_PL-{v}-medium' for v in ('mc_speech', 'gosia')}}
+PIPER = {'denis': 'denis/ru_RU-denis-medium', 'dmitri': 'dmitri/ru_RU-dmitri-medium', 'pierre': 'ca/fr_FR-upmc-medium/fr_FR-upmc-medium', 'thorsten': 'de/de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium', **{v: f'ca/en_US-{v}-medium/en_US-{v}-medium' for v in ('joe', 'bryce', 'norman', 'john', 'kristin')}, **{v: f'pl/pl_PL-{v}-medium/pl_PL-{v}-medium' for v in ('mc_speech', 'gosia')}, **{v: 'kk/vits-piper-kk_KZ-issai-high/kk_KZ-issai-high' for v in ('issai_m1', 'issai_m2', 'issai_f1')}}
 # key: how hard it is shouted (0 to 1), how many men record each line, the lines and what they mean
 RUSSIAN = {
  'contact': (.8, 2, [('Контакт! Контакт!', 'Contact!'), ('Противник впереди!', 'Enemy ahead!'), ('Вижу противника!', 'I see the enemy!'), ('Вон они, в посадке!', 'There they are, in the tree line!'), ('Огонь! Открыть огонь!', 'Open fire!')]),
@@ -154,12 +156,34 @@ GERMAN = {
  'chat': [('Gibt es noch Kaffee?', 'Is there any coffee left?'), ('Nur noch kalten.', 'Only cold coffee.'), ('Siehst du irgendwas?', 'Do you see anything?'), ('Bisher gar nichts.', 'Nothing so far.'), ('Was macht dein Arm?', "How's your arm?"), ('Geht schon, ich überlebe es.', "It's fine, I'll live."), ('Wer hat gestern gewonnen?', 'Who won the match last night?'), ('Frag lieber nicht.', 'Better not ask.'), ('Hast du geschlafen?', 'Did you get any sleep?'), ('Vielleicht eine Stunde.', 'Maybe an hour.'), ('Hörst du das? Eine Drohne?', 'Do you hear that? Is it a drone?'), ('Nein, das ist nur der Wind.', "No, it's just the wind."), ('Gibt es Neues von zu Hause?', 'Any news from home?'), ('Meine Tochter kann jetzt laufen.', 'My daughter just started walking.'), ('Ganz schön kalt heute.', "It's pretty cold today."), ('Warte mal auf den Winter.', 'Just wait for the winter.'), ('Was gibt es heute zu essen?', "What's for dinner today?"), ('Schon wieder Linsensuppe.', 'Lentil soup again.'), ('Wann kommt endlich die Post?', 'When does the mail get here?'), ('Wenn die Drohnen weg sind.', 'When the drones are gone.')],
  'radio': [('Adler, hier Falke, kommen.', 'Eagle, this is Falcon, over.'), ('Falke, hier Adler, ich höre.', 'Falcon, this is Eagle, I hear you.'), ('Verstanden, wir rücken vor.', "Understood, we're moving up."), ('Ich sehe Bewegung im Norden.', 'I see movement to the north.'), ('Geben Sie mir die Lage.', 'Give me your situation.'), ('Hier ist alles ruhig, Ende.', 'All quiet here, out.'), ('Wir gehen weiter vor.', "We're moving on.")],
 }
-SCRIPT = {'russia': RUSSIAN, **{n: {k: (*RUSSIAN[k][:2], L) for k, L in S.items()} for n, S in {'ukraine': UKRAINIAN, 'canada': CANADIAN, 'poland': POLISH, 'usa': AMERICAN, 'nato': GERMAN}.items()}}
+# Commands in the Kazakh army are given in Kazakh, and Russian is widely spoken in it too: the first is said by the Kazakh speakers, the second by the Russian speaker, the third is what it means.
+KAZAKH = {
+ 'contact': [('Жау! Жау көрінді!', 'Контакт! Контакт!', 'Enemy sighted!'), ('Алда жау бар!', 'Противник впереди!', 'Enemy ahead!'), ('Жауды көріп тұрмын!', 'Вижу противника!', 'I see the enemy!'), ('Әне, ағаштардың арасында!', 'Вон они, в посадке!', 'There they are, among the trees!'), ('Оқ атыңдар! Атыңдар!', 'Огонь! Открыть огонь!', 'Open fire!')],
+ 'fight': [('Мені қорғап тұр, оқтап жатырмын!', 'Прикрой, перезаряжаюсь!', 'Cover me, reloading!'), ('Оқ! Оқ беріңдер!', 'Патроны! Дай патроны!', 'Ammo, give me ammo!'), ('Шепті ұстап тұрыңдар!', 'Держать позицию!', 'Hold the line!'), ('Басыңды көтерме!', 'Не высовывайся!', 'Keep your head down!'), ('Қысқа-қысқа ат!', 'Бей короткими!', 'Short bursts!'), ('Сол жақтан! Сол жақтан келе жатыр!', 'Слева! Слева обходят!', 'They are coming from the left!'), ('Оң жаққа! Оң жаққа қара!', 'Справа! Смотри справа!', 'Watch the right!'), ('Граната! Граната лақтыр!', 'Гранату! Давай гранату!', 'Throw a grenade!'), ('Пулемётші, оқ жаудыр!', 'Пулемёт, работай!', 'Gunner, let them have it!'), ('Мені қорғап тұр!', 'Прикрывай меня!', 'Cover me!')],
+ 'incoming': [('Жатыңдар! Бәрің жерге жатыңдар!', 'Ложись! Всем лежать!', 'Get down, everyone down!'), ('Артиллерия! Жасырыныңдар!', 'Артиллерия! В укрытие!', 'Artillery, take cover!'), ('Снаряд! Жерге жатыңдар!', 'Прилёт! Все вниз!', 'Incoming, hit the ground!'), ('Атқылап жатыр! Тұрмаңдар!', 'Обстрел! Не вставать!', 'Shelling, stay down!')],
+ 'drone': [('Абайлаңдар, дрон!', 'Внимание, дрон!', 'Watch out, drone!'), ('Дрон! Дрон ұшып келеді!', 'Птичка! Птичка летит!', 'A drone is coming!'), ('Дронды атып түсіріңдер!', 'Сбивай его! Сбивай!', 'Shoot the drone down!'), ('Бізге қарай ұшып келеді!', 'Летит! Летит на нас!', 'It is coming at us!')],
+ 'armour': [('Танк! Алда танк!', 'Танк! Танк впереди!', 'Tank ahead!'), ('Гранатомётші, бері кел!', 'Броня! Гранатомёт сюда!', 'Launcher, over here!'), ('Шынжыр табанын көзде!', 'Бей по гусеницам!', 'Aim for the tracks!')],
+ 'hurt': [('Жараландым! Дәрігер!', 'Я ранен! Медика!', 'I am hit, medic!'), ('Көмектесіңдер! Аяғым!', 'Помогите! Нога!', 'Help, my leg!'), ('Бізде жаралы бар!', 'У нас раненый!', 'We have a wounded man!'), ('Оны бері сүйре!', 'Тащи его сюда!', 'Drag him over here!'), ('Ерлан! Ерлан, шыда!', 'Серёга! Серёга, держись!', 'Yerlan, hang on!')],
+ 'back': [('Шегініңдер! Шегініңдер!', 'Отходим! Отходим!', 'Pull back!'), ('Артқа! Бәрің артқа!', 'Назад! Все назад!', 'Back, everyone back!'), ('Олар тым көп!', 'Их слишком много!', 'There are too many of them!')],
+ 'pinned': [('Басымызды көтере алмай жатырмыз!', 'Головы не поднять!', 'We cannot raise our heads!'), ('Бізді оқпен қысып тастады!', 'Нас прижали огнём!', 'We are pinned down!'), ('Түтін! Түтін керек!', 'Дым! Нужен дым!', 'We need smoke!')],
+ 'charge': [('Алға! Алға!', 'Вперёд! Вперёд!', 'Forward!'), ('Алға! Соңымнан еріңдер!', 'Ура! Все за мной!', 'Forward, follow me!'), ('Кеттік, кеттік, кеттік!', 'Пошли, пошли, пошли!', 'Go, go, go!'), ('Кіреміз! Тез, тез!', 'Заходим! Быстрее!', 'Going in, faster!')],
+ 'won': [('Болды! Бұл жер біздікі!', 'Есть! Точка наша!', 'Done, this place is ours!'), ('Осы жерде бекінеміз, жігіттер!', 'Закрепляемся, мужики!', 'Dig in here, lads!'), ('Жарайсыңдар, жігіттер!', 'Отлично сработали!', 'Well done, lads!')],
+ 'kill': [('Нысанаға дәл тиді!', 'Есть попадание!', 'Right on target!'), ('Жанып жатыр! Жанып жатыр!', 'Горит! Он горит!', 'It is burning!'), ('Тағы біреуі құлады!', 'Минус один!', 'Another one down!')],
+ 'ride': [('Бәрің машинаға!', 'Все на броню!', 'Everyone on the vehicle!'), ('Көлікке отырыңдар!', 'По машинам!', 'Mount up!')],
+ 'out': [('Машинадан түсіңдер! Тез!', 'С машины! Живо!', 'Off the vehicle, quick!'), ('Бәрің сыртқа! Шапшаң!', 'Все наружу! Быстро!', 'Everyone out, fast!')],
+ 'go': [('Қозғалдық.', 'Выдвигаемся.', 'Moving out.'), ('Түсіндім, барамыз.', 'Принял, идём.', 'Understood, going.'), ('Кеттік, жігіттер.', 'Пошли, мужики.', 'Come on, lads.'), ('Ақырын, менің соңымнан.', 'Идём тихо, за мной.', 'Quietly, behind me.'), ('Құп болады, орындаймын.', 'Есть, выполняю.', 'Yes sir, on it.')],
+ 'dig': [('Тереңірек қаз.', 'Копай глубже.', 'Dig deeper.'), ('Кәне, қаза беріңдер.', 'Давай, давай, копаем.', 'Come on, keep digging.')],
+ 'supply': [('Оқ-дәрі келді!', 'Патроны привезли!', 'The ammo is here!'), ('Оқжатарларды толтырыңдар.', 'Набивай магазины.', 'Fill your magazines.')],
+ 'mutter': [('Әзірге тыныш.', 'Тихо пока.', 'Quiet so far.'), ('Көзіңді ашып қара.', 'Смотри в оба.', 'Keep your eyes open.'), ('Маған бұл тыныштық ұнамайды.', 'Не нравится мне эта тишина.', 'I do not like this silence.'), ('Қаруыңды тексер.', 'Проверь оружие.', 'Check your weapon.')],
+ 'chat': [('Темекің бар ма?', 'Закурить есть?', 'Got a smoke?'), ('Соңғысы ғана қалды.', 'Последняя осталась.', 'Only the last one left.'), ('Біреуді көріп тұрсың ба?', 'Видишь кого-нибудь?', 'See anyone?'), ('Әзірге ешкім жоқ.', 'Пока никого.', 'Nobody yet.'), ('Қолың қалай?', 'Как твоя рука?', 'How is your arm?'), ('Жақсы, ештеңе етпейді.', 'Нормально, жить буду.', 'Fine, it is nothing.'), ('Су қалды ма?', 'Вода осталась?', 'Any water left?'), ('Жарты құты бар.', 'Ещё полфляги есть.', 'Half a flask.'), ('Бүгін ұйықтадың ба?', 'Ты сегодня спал?', 'Did you sleep today?'), ('Бір сағаттай ғана.', 'Час, не больше.', 'About an hour.'), ('Естіп тұрсың ба? Дрон сияқты.', 'Слышишь? Кажется, дрон.', 'Hear that? Sounds like a drone.'), ('Жоқ, саған солай көрінді.', 'Нет, показалось.', 'No, you imagined it.'), ('Үйден хабар бар ма?', 'Из дома пишут?', 'Any news from home?'), ('Қызым мектепке барды.', 'Дочка в школу пошла.', 'My daughter started school.'), ('Бүгін суық екен.', 'Холодно сегодня.', 'Cold today.'), ('Қыста бұдан да суық болады.', 'Зимой хуже будет.', 'It will be colder still in winter.'), ('Мұнда қанша отырамыз?', 'Долго нам тут сидеть?', 'How long do we sit here?'), ('Бізді ауыстырғанша.', 'Пока не сменят.', 'Until we are relieved.'), ('Кешке не жейміз?', 'Что на ужин?', 'What is for supper?'), ('Бешбармақ болса ғой.', 'Опять тушёнка.', 'If only it were beshbarmak.')],
+ 'radio': [('Қыран, мен Барыс, қабылда.', 'Берёза, я Клён, приём.', 'Eagle, this is Snow Leopard, over.'), ('Барыс, мен Қыран, жақсы естимін.', 'Клён, я Берёза, слышу хорошо.', 'Snow Leopard, this is Eagle, loud and clear.'), ('Түсіндім, орындаймын.', 'Принял, выполняю.', 'Understood, carrying on.'), ('Қозғалысты байқап тұрмын.', 'Наблюдаю движение.', 'I see movement.'), ('Жағдайды баянда.', 'Доложите обстановку.', 'Report the situation.'), ('Бәрі тыныш, байланыс соңы.', 'Всё спокойно, конец связи.', 'All quiet, out.'), ('Қозғалысты жалғастырамыз.', 'Продолжаем движение.', 'We are moving on.')],
+}
+SCRIPT = {'russia': RUSSIAN, **{n: {k: (*RUSSIAN[k][:2], L) for k, L in S.items()} for n, S in {'ukraine': UKRAINIAN, 'canada': CANADIAN, 'poland': POLISH, 'usa': AMERICAN, 'nato': GERMAN, 'kazakhstan': KAZAKH}.items()}}
 SHE = {'Я поранений! Медика!': 'Я поранена! Медика!', 'Прийняв, ідемо.': 'Прийняла, ідемо.', 'Плюс, прийняв.': 'Плюс, прийняла.', 'Jestem ranny! Medyk!': 'Jestem ranna! Medyk!', 'Przyjąłem, idziemy.': 'Przyjęłam, idziemy.', 'Zrozumiałem, wykonuję.': 'Zrozumiałam, wykonuję.', 'Przyjąłem, ruszamy.': 'Przyjęłam, ruszamy.'}  # said by a woman
 def cast(who):  # every recording to make: key, line, man, text, force
     out, i = [], 0
     for k, (force, n, L) in SCRIPT[who].items():
-        for j, (text, second) in enumerate(L):
+        for j, (text, second, *_) in enumerate(L):
             for q in range(n): man = (i + q * 3 + (q > 1)) % 6; out.append((k, j, man, SHE.get(text, text) if MEN[who][man][0] in ('tetiana', 'gosia') else second if (who, MEN[who][man][0]) in SECOND else text, force))
             i += 1
     return out
@@ -188,12 +212,14 @@ def reshape(x, fs, rng, tract, tone, force, drag):  # another man, another mood
 
 def engines(who, models):  # what speaks and what listens: say(voice, text, speed) and R
     import sherpa_onnx as so
-    if who == 'russia': R = so.OfflineRecognizer.from_nemo_ctc(model=glob.glob(models + '/asr/model*.onnx')[0], tokens=models + '/asr/tokens.txt', num_threads=1)
+    nemo = lambda: so.OfflineRecognizer.from_nemo_ctc(model=glob.glob(models + '/asr/model*.onnx')[0], tokens=models + '/asr/tokens.txt', num_threads=1)
+    if who == 'russia': R = nemo()
+    elif who == 'kazakhstan': d = models + '/kk/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/'; R = {'dmitri': nemo(), '': so.OfflineRecognizer.from_omnilingual_asr_ctc(model=d + 'model.int8.onnx', tokens=d + 'tokens.txt', num_threads=1)}
     else: d = models + '/asr-uk/'; R = so.OfflineRecognizer.from_transducer(encoder=d + 'encoder.int8.onnx', decoder=d + 'decoder.int8.onnx', joiner=d + 'joiner.int8.onnx', tokens=d + 'tokens.txt', model_type='nemo_transducer', num_threads=1)
     if who != 'ukraine':
         T = {}
         for v in {m[0] for m in MEN[who]}: f = f'{models}/{PIPER[v]}'; d = f[:f.rindex('/') + 1]; T[v] = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(vits=so.OfflineTtsVitsModelConfig(model=f + '.onnx', tokens=d + 'tokens.txt', data_dir=d + 'espeak-ng-data', noise_scale=.75, noise_scale_w=.9), num_threads=1)))
-        def say(v, text, speed, force=0): a = T[v].generate(text, sid={'pierre': 1, 'thorsten': 1 if force else 4}.get(v, 0), speed=speed); x = np.array(a.samples); return x if a.sample_rate == 22050 else sg.resample_poly(x, 22050, a.sample_rate)
+        def say(v, text, speed, force=0): a = T[v].generate(text, sid={'pierre': 1, 'thorsten': 1 if force else 4, 'issai_m1': 1, 'issai_f1': 4}.get(v, 0), speed=speed); x = np.array(a.samples); return x if a.sample_rate == 22050 else sg.resample_poly(x, 22050, a.sample_rate)
         return say, R
     import onnxruntime as ort  # this voice reads letters, not phonemes
     f = models + '/uk-ukrainian_tts-medium/uk_UA-ukrainian_tts-medium.onnx'; M = json.load(open(f + '.json')); ids, sid = M['phoneme_id_map'], M['speaker_id_map']; o = ort.SessionOptions(); o.intra_op_num_threads = 1; N = ort.InferenceSession(f, o)
@@ -203,8 +229,9 @@ def engines(who, models):  # what speaks and what listens: say(voice, text, spee
     return say, R
 
 def record(who, models, work, part, parts, fs=22050):
-    say, R = engines(who, models)
-    def heard(x):
+    say, ears = engines(who, models)
+    def heard(x, voice):
+        R = ears.get(voice, ears.get('')) if isinstance(ears, dict) else ears
         x = sg.resample_poly(np.concatenate([np.zeros(7350), x, np.zeros(11025)]), 320, 441); s = R.create_stream(); s.accept_waveform(16000, x.astype(np.float32)); R.decode_stream(s); return s.result.text.strip().lower()
     bare = lambda s: ''.join(c for c in s.lower().replace('ё', 'е') if c.isalpha()); same = lambda a, b: difflib.SequenceMatcher(None, bare(a), bare(b)).ratio()
     for i, (k, j, man, text, force) in list(enumerate(cast(who)))[part::parts]:
@@ -212,7 +239,7 @@ def record(who, models, work, part, parts, fs=22050):
         if os.path.exists(name + '.npy'): continue
         voice, tract, pitch = MEN[who][man]; rng = np.random.default_rng(i); best = (-1,)
         for take in range(10):
-            y = reshape(say(voice, text, (.94 + .03 * (take % 5)) * PACE.get(voice, 1), force), fs, rng, tract, (112 + 125 * force) * pitch * rng.uniform(.96, 1.05), force, .4 * force); h = heard(y); c = same(text, h)
+            y = reshape(say(voice, text, (.94 + .03 * (take % 5)) * PACE.get(voice, 1), force), fs, rng, tract, (112 + 125 * force) * pitch * rng.uniform(.96, 1.05), force, .4 * force); h = heard(y, voice); c = same(text, h)
             if c > best[0]: best = (c, h, y)
             if c >= .97 and take > 0: break
         np.save(name, best[2].astype(np.float32)); open(name + '.txt', 'w').write(f'{best[0]:.2f}\t{text}\t{best[1]}')

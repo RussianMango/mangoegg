@@ -61,7 +61,7 @@ test('idle units under fire fight back or pull out, but obey hold fire and stay 
   const dug = set('rifle', 'tank', 58, 98, 120, (s, u) => { u.def = map.defence(58, 98, [8], -Math.PI / 2).posts[0].def; }); assert.ok(dug.moved < 3, 'trench is held: ' + dug.moved);
 });
 
-test('every nation fields every role, with real weapons', () => { for (const n of ['usa', 'nato', 'ukraine', 'canada', 'poland', 'russia']) for (const r of ['rifle', 'at', 'drone', 'recon', 'ifv', 'tank', 'aa', 'mortar', 'heli', 'uav', 'truck']) { const u = UNITS[`${n}.${r}`]; assert.ok(u?.name && u.role === r, n + r); for (const w of u.weapons) assert.ok(u.arms[w], `${n} ${r} ${w} is named`); } });
+test('every nation fields every role, with real weapons', () => { for (const n of NATION_IDS) for (const r of ['rifle', 'at', 'drone', 'recon', 'ifv', 'tank', 'aa', 'mortar', 'heli', 'uav', 'truck']) { const u = UNITS[`${n}.${r}`]; assert.ok(u?.name && u.role === r, n + r); for (const w of u.weapons) assert.ok(u.arms[w], `${n} ${r} ${w} is named`); } });
 const cell = k => [(k % 160) * 4 - 318, (k / 160 | 0) * 4 - 318];
 test('leaves hide units from drones and troops until they fire for a long time from one place', () => {
   const s = new Sim({ map }); bare(s); const [x, z] = cell([...map.brush].findIndex((b, i) => b && map.cost.track[i] && i > 90 * 160)), t = s.spawn('tank', 1, x, z), d = s.spawn('uav', 0, x + 20, z), c = s.spawn('ifv', 0, x + 30, z + 6); t.x = x; t.z = z; t.hold = true; t.seen = 0;

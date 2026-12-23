@@ -1,7 +1,7 @@
 // The soldiers' voices: the recordings match their list, and nobody talks too much, over each other or from out of sight.
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
 import { Voices, TONE } from '../js/voices.js'; import { bare } from './bare.js'; import { Sim } from '../js/sim.js'; import { mapOf } from '../js/map.js'; import { think } from '../js/ai.js';
-const file = f => new URL('../sound/' + f, import.meta.url), ARMIES = ['russia', 'ukraine', 'canada', 'poland', 'usa', 'nato'], LISTS = Object.fromEntries(ARMIES.map(n => [n, JSON.parse(fs.readFileSync(file(n + '.json'))).clips])), map = mapOf('stonebridge');
+const file = f => new URL('../sound/' + f, import.meta.url), ARMIES = ['russia', 'ukraine', 'canada', 'poland', 'usa', 'nato', 'kazakhstan'], LISTS = Object.fromEntries(ARMIES.map(n => [n, JSON.parse(fs.readFileSync(file(n + '.json'))).clips])), map = mapOf('stonebridge');
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const crew = (seed = 7) => { const said = [], V = new Voices({ say: (c, x, z, o) => said.push({ t: V.t + (o.delay || 0), of: c.sound.of, k: c.k, j: c.j, man: c.man, len: c.len, x, z }), radio: c => said.push({ t: V.t, k: c.k, j: c.j, len: c.len }), rand: dice(seed) }); for (const n of ARMIES) V.learn(n, LISTS[n], { of: n }); return [V, said]; };
 const field = () => { const s = new Sim({ map, nations: ['russia', 'ukraine'] }); bare(s); return s; };

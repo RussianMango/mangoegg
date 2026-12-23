@@ -48,7 +48,7 @@ export const isBlast = k => k[1] === ':' && k[0] in KINDS, makeBlast = k => { co
 export const rateOf = k => isBlast(k) && 'xoc'.includes(k[0]) ? RATE / 2 : RATE;
 const halve = d => { const q = low(d, 6500, 6500, 2), out = new Float32Array(q.length >> 1); for (let i = 0; i < out.length; i++) out[i] = q[i * 2]; return peak(out, .92); };
 // ---- who fires what
-const HEAVY = { usa: 'mlrs', canada: 'mlrs', nato: 'mlrs' }, small = n => /^81/.test(BATTERY[n]?.mortar || ''), howitzer = n => n === 'russia' ? 'shell152' : 'shell', racks = n => HEAVY[n] || 'grad';
+const HEAVY = { usa: 'mlrs', canada: 'mlrs', nato: 'mlrs' }, small = n => /^81/.test(BATTERY[n]?.mortar || ''), howitzer = n => n === 'russia' || n === 'kazakhstan' ? 'shell152' : 'shell', racks = n => HEAVY[n] || 'grad';
 // k: the weapon or the kind of artillery that caused it, n: the army it belongs to.
 const FROM = { frag: () => 'frag', law: () => 'rocket', atgm: () => 'heat', tow: () => 'heat', refleks: () => 'heat', hellfire: () => 'heat', fpv: () => 'drone', mortar: n => small(n) ? 'mortar81' : 'mortar', barrage: howitzer, rolling: howitzer, guided: () => 'guided', rockets: racks, mine: () => 'mine' };
 export const blastKey = (k, n, r = 8) => 'b:' + (FROM[k] ? FROM[k](n) : BLASTS[k] ? k : r > 6 ? 'tank' : 'rocket');

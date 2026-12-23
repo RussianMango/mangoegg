@@ -67,6 +67,17 @@ export const NATIONS = {
     mortar: { name: '2S9 Nona', tag: 'Nona', look: 'nona', arms: { mortar: '2A51 120 mm' } },
     heli:   { name: 'Ka-52 Alligator', tag: 'Ka-52', look: 'ka52', hp: 66, arms: { hellfire: 'Vikhr missiles', chain30: '2A42 30 mm' } },
     uav:    { name: 'Orlan-10', tag: 'Orlan-10', look: 'orlan' }, truck: { name: 'Ural-4320', tag: 'Ural', look: 'ural' } } },
+  kazakhstan: { name: 'Kazakhstan', short: 'Kazakhstan', camo: 4, paint: '#7d7850', kit: 'sarbaz', fatigue: 9, cloth: '#a0996c', vest: '#6b6345', band: null, units: {
+    rifle:  { name: 'Motor rifle squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-74M rifles', mg: 'PKM', law: 'RPG-7', frag: 'RGD-5 grenades' } },
+    at:     { name: '9K111 missile team', tag: '9K111', cost: 75, arms: { atgm: '9K111 missiles', rifle: 'AKS-74 rifles' } },
+    drone:  { name: 'FPV drone team', tag: 'FPV drones', cost: 85, arms: { fpv: 'FPV drones', rifle: 'AKS-74 rifles' } },
+    recon:  { name: 'Arlan', tag: 'Arlan', look: 'arlan', cost: 80, hp: 42, armour: [26, 18, 14], arms: { hmg: 'NSV 12.7 mm' } },
+    ifv:    { name: 'BTR-82A', tag: 'BTR-82A', look: 'btr82', move: 'wheel', cost: 135, hp: 58, armour: [44, 28, 20], weapons: ['ac30', 'coax'], arms: { ac30: '2A72 30 mm', coax: 'PKTM' } },
+    tank:   { name: 'T-72BA', tag: 'T-72BA', look: 't72', cost: 210, armour: [455, 185, 65], weapons: ['gun125', 'coax'], arms: { gun125: '2A46M 125 mm', coax: 'PKT' } },
+    aa:     { name: 'ZSU-23-4 Shilka', tag: 'Shilka', look: 'shilkaKz', cost: 105, weapons: ['aa23'], arms: { aa23: 'Quad 23 mm' } },
+    mortar: { name: 'Aibat mortar carrier', tag: 'Aibat', look: 'aibat', cost: 130, arms: { mortar: 'Cardom 120 mm' } },
+    heli:   { name: 'Mi-35M', tag: 'Mi-35M', look: 'mi35', seats: 8, hp: 68, speed: 25, arms: { hellfire: 'Ataka missiles', chain30: 'Twin GSh-23L' } },
+    uav:    { name: 'Skylark', tag: 'Skylark', look: 'skylark' }, truck: { name: 'KamAZ-43118', tag: 'KamAZ', look: 'kamaz' } } },
 };
 // What each army fires when artillery is called.
 export const BATTERY = {
@@ -76,6 +87,7 @@ export const BATTERY = {
   poland:  { mortar: 'M120 Rak', barrage: 'AHS Krab', guided: 'APR 155', rolling: 'AHS Krab battery', rockets: 'WR-40 Langusta', smoke: '155 mm smoke shells', flare: '120 mm flare bombs' },
   ukraine: { mortar: '120 mm mortars', barrage: '2S22 Bohdana', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'BM-21 Grad', smoke: '155 mm smoke shells', flare: '120 mm flare bombs' },
   russia:  { mortar: '2S12 Sani', barrage: '2S19 Msta-S', guided: 'Krasnopol', rolling: '2S19 Msta-S battery', rockets: 'BM-21 Grad', smoke: '152 mm smoke shells', flare: '120 mm flare bombs' },
+  kazakhstan: { mortar: '120 mm mortars', barrage: '2S3 Akatsiya', guided: 'Naiza EXTRA rockets', rolling: '2S3 Akatsiya battery', rockets: 'BM-21 Grad', smoke: '152 mm smoke shells', flare: '120 mm flare bombs' },
 };
-export const NATION_IDS = ['usa', 'nato', 'ukraine', 'canada', 'poland', 'russia'];
-export const striker = nation => ({ ukraine: 'fpv', russia: 'loiter', poland: 'warmate' })[nation] || 'switchblade'; // the attack drone each army throws
+export const NATION_IDS = ['usa', 'nato', 'ukraine', 'canada', 'poland', 'kazakhstan', 'russia'];
+export const striker = nation => ({ ukraine: 'fpv', kazakhstan: 'fpv', russia: 'loiter', poland: 'warmate' })[nation] || 'switchblade'; // the attack drone each army throws
