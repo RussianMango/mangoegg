@@ -37,7 +37,7 @@ export const UNITS = {
   at:     { name: 'Missile team',   short: 'Missile', sym: 'at',  move: 'foot',  cost: 80,  men: 4, hp: 56,  speed: 5.4,vision: 165, radius: 2.6, armour: [0,0,0], weapons: ['atgm','rifle'],
             hint: 'Kills tanks at long range. Must stand still to fire.' },
   drone:  { name: 'Drone team',     short: 'Drones', sym: 'drone', move: 'foot', cost: 95, men: 3, hp: 42, speed: 5.4, vision: 110, radius: 2.4, armour: [0,0,0], weapons: ['fpv','rifle'],
-            hint: 'Flies attack drones over cover at anything your side can see.' },
+            hint: 'Flies attack drones over cover at anything your side can see. The anti-drone guns around a base shoot them all down.' },
   uav:    { name: 'Spotter drone',  short: 'Spotter', sym: 'uav', move: 'air', alt: 30, cost: 45, hp: 9, speed: 17, vision: 205, radius: 1.6, turn: 3, armour: [0,0,0], weapons: [],
             hint: 'Hovers over the front and finds targets for drones and artillery.' },
   recon:  { name: 'Scout car', seats: 4,      short: 'Scout', sym: 'recon', move: 'wheel', cost: 70,  hp: 38,  speed: 17, vision: 225, radius: 3.4, turn: 2.2, armour: [22,14,10], weapons: ['hmg'], smoke: 1,

@@ -2,7 +2,7 @@
 // the same seed and orders always give the same battle, and state saves to JSON.
 import { UNITS, WEAPONS, WORKS, GUNS, RULES, COOK, FAULTS, DIFFICULTY, unitKey } from './data.js'; import { darkness, later, loss } from './daylight.js';
 import { mapOf, BASES, HALF, CELL, N, clamp, lerp, rng } from './map.js';
-import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound, scarred } from './scars.js'; import { fortify, unfit } from './forts.js'; import { garrison, siege, calm } from './base.js'; import { takeCover, flak, clearOn, takeOver, fallBack, regroup } from './drills.js';
+import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound, scarred } from './scars.js'; import { fortify, unfit } from './forts.js'; import { garrison, siege, calm, domed } from './base.js'; import { takeCover, flak, clearOn, takeOver, fallBack, regroup } from './drills.js';
 
 export const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -158,7 +158,7 @@ export class Sim {
     return p * (1 - .6 * u.sup / 100) * (1 + .06 * Math.min(u.kills + (u.vet || 0), 5)); }
   plate(t, x, z) { const off = Math.abs(angDiff(t.a, Math.atan2(z - t.z, x - t.x))), A = UNITS[t.type].armour; return off < .9 ? A[0] : off < 2.3 ? A[1] : A[2]; }
   penChance(pen, plate) { return plate <= 0 ? 1 : clamp((pen * 1.15 / plate - 1) / .3, 0, 1); } // roll is pen x 0.85..1.15
-  value(w, u, t, d) { if (w.kind === 'grenade') return UNITS[t.type].move === 'foot' && this.cover(t) > .45 && !this.units.some(f => f.team === u.team && !f.in && dist(f, t) < 6) ? 4 : 0; if (w.kind === 'drone') return this.concealed(t) ? 0 : (t.moving && t.speed > 9 ? .3 : .8) * (UNITS[t.type].move === 'foot' ? .35 : this.penChance(w.pen, UNITS[t.type].armour[1]) * w.dmg / Math.max(20, t.hp)) * UNITS[t.type].cost ** .5; const foot = UNITS[t.type].move === 'foot'; if (foot && w.antiArmour && !w.keep) return 0;
+  value(w, u, t, d) { if (w.kind === 'grenade') return UNITS[t.type].move === 'foot' && this.cover(t) > .45 && !this.units.some(f => f.team === u.team && !f.in && dist(f, t) < 6) ? 4 : 0; if (w.kind === 'drone') return this.concealed(t) || domed(t.team, t.x, t.z) ? 0 : (t.moving && t.speed > 9 ? .3 : .8) * (UNITS[t.type].move === 'foot' ? .35 : this.penChance(w.pen, UNITS[t.type].armour[1]) * w.dmg / Math.max(20, t.hp)) * UNITS[t.type].cost ** .5; const foot = UNITS[t.type].move === 'foot'; if (foot && w.antiArmour && !w.keep) return 0;
     const dmg = foot && w.he ? w.he.dmg * 1.6 : w.dmg, pen = foot ? 1 : this.penChance(w.he && w.kind === 'indirect' ? w.pen * 1.3 : w.pen, this.plate(t, u.x, u.z));
     const p = w.kind === 'indirect' ? .35 : this.chance(w, u, t, d); return p * pen * (w.kind === 'indirect' ? w.he.dmg : dmg) / Math.max(12, t.hp) * (UNITS[t.type].cost ** .5); }
 

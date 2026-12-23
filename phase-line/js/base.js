@@ -1,12 +1,15 @@
 // The two main bases: what guards them, how they are stormed, and how they put themselves back together.
 // Losing the headquarters loses the battle. Nothing else does.
 import { UNITS, WORKS } from './data.js'; import { BASES } from './map.js'; import { unfit, clash } from './forts.js';
-export const HQ = { r: 26, near: 105, quiet: 20, patch: 45, fall: [1.4, .9, 5], heal: 2.5, max: 100 }; // ring, how close counts as an attack, seconds of calm before repairs, seconds to replace a post, how fast it falls, how fast it recovers
+export const HQ = { r: 26, near: 105, quiet: 20, patch: 45, fall: [1.4, .9, 5], heal: 2.5, max: 100, dome: 88 }; // dome is how far the anti-drone guns reach. The rest: ring, how close counts as an attack, seconds of calm before repairs, seconds to replace a post, how fast it falls, how fast it recovers
 // Laid out for the southern base and mirrored for the northern one: [kind, metres to the side, metres forward, turn].
 const WALL = [['bunker', 18, 47, .1], ['bunker', -18, 47, -.1], ['trench', 45, 38, .5], ['trench', -45, 38, -.5], ['berm', 30, 27, .25], ['berm', -30, 27, -.25], ['bags', 62, 8, 1.25], ['bags', -62, 8, -1.25], ['traps', 34, 62, .2], ['traps', -34, 62, -.2], ['wire', 60, 55, .6], ['wire', -60, 55, -.6]];
+// The anti-drone guns stand here, [metres to the side, metres forward]. No attack drone gets past them.
+export const GUARDS = [[36, -3], [-26, 7]];
+export const domed = (team, x, z) => Math.hypot(x - BASES[team].x, z - BASES[team].z) < HQ.dome;
 const POSTS = [['tower', 42, 16], ['tower', -42, 16], ['nest', 14, 33]];
 const ground = u => u.w.length && !u.in && !u.broken && !UNITS[u.type].alt && !UNITS[u.type].fixed;
-const place = (t, side, fwd) => { const s = t ? -1 : 1; return [BASES[t].x + side * s, BASES[t].z - fwd * s]; };
+export const place = (t, side, fwd) => { const s = t ? -1 : 1; return [BASES[t].x + side * s, BASES[t].z - fwd * s]; };
 
 // Puts the defences up at the start, moving each a little when the ground is taken.
 export function garrison(sim) { sim.bases = [0, 1].map(t => { const s = t ? -1 : 1;

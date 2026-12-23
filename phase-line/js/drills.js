@@ -1,6 +1,6 @@
 // What squads do without being told, on both sides: get down or run clear when shells fall, shoot at attack drones,
 // and clear a trench once they are in it. Modelled on infantry battle drills. No graphics, no randomness of its own.
-import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
+import { UNITS, WEAPONS, GUNS, RULES } from './data.js'; import { domed } from './base.js';
 import { HALF, BASES, clamp, lerp } from './map.js'; import { findPath } from './path.js';
 const hyp = Math.hypot, foot = u => UNITS[u.type].move === 'foot', air = u => !!UNITS[u.type].alt, N = () => RULES.drill;
 export const flying = s => { const k = clamp(s.t / s.T, 0, 1); return [lerp(s.x, s.tx, k), lerp(s.z, s.tz, k)]; };
@@ -55,7 +55,8 @@ export function takeCover(sim) {
 // ---- attack drones
 // Everyone within earshot with a rifle or a machine gun fires at it as it comes in. Each burst has a small chance.
 export function flak(sim) { const G = N().flak; let gone = false;
-  for (const s of sim.shots) { if (WEAPONS[s.w].kind !== 'drone') continue; const [x, z] = flying(s), rem = s.T - s.t, t = sim.byId.get(s.to);
+  for (const s of sim.shots) { if (WEAPONS[s.w].kind !== 'drone') continue; const [x, z] = flying(s), rem = s.T - s.t, t = sim.byId.get(s.to), home = 1 - s.team;
+    if (domed(home, x, z) || rem < .5 && domed(home, s.tx, s.tz)) { s.done = gone = true; sim.emit('downed', { x, z, sid: s.id, by: home, base: 1 }); continue; } // the guns around a base never miss one
     for (const u of sim.units) { if (u.team === s.team || u.in || u.broken || u.hp <= 0) continue; const men = foot(u), D = UNITS[u.type], aa = D.role === 'aa', d = hyp(u.x - x, u.z - z), near = hyp(u.x - s.tx, u.z - s.tz);
       if (d > (aa ? G.aa : G.reach)) { if (u.watch === s.id) u.watch = 0; continue; }
       if (men && near < 8 && rem < .5) { duck(sim, u, 8); continue; } // too late to shoot: hit the ground

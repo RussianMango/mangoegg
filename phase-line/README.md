@@ -35,6 +35,7 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 - **Vehicles**: every army's vehicles, helicopters and drones are modelled on the real ones, with their own paint and markings (`js/vehicles.js`). Each has a lighter copy that is drawn when the camera is far away.
 - **Damage and wrecks**: shells leave marks where they land. Tracks, engines and guns get knocked out until the crew repairs them. Each type of vehicle has its own way of ending (`js/wrecks.js`, chances in `COOK` and `VENTS` in `js/data.js`).
 - **Day and night**: a campaign turn is a week. You choose the hour your attack goes in, the enemy's is announced with a day and an hour, and the moon changes from week to week. One second of battle is one minute of the day. Night shortens sight, less so for units with good thermal sights, and firing gives a unit away (`js/daylight.js`).
+- **Anti-drone guns**: two posts at each main base shoot down every attack drone that comes within 88 m of its headquarters (`dome` in `js/base.js`).
 - **Flares**: an artillery call for the night. One hangs under its parachute for 40 seconds and lights a wide circle; everyone in it can be seen from as far as by day, by both sides.
 - **Tracers**: only tracer rounds glow, about one in five from a machine gun, green from Russian guns and red from the others. The rest show where they strike.
 - **Riding**: infantry ride in fighting vehicles, trucks, tanks and transport helicopters, and jump off under fire.
