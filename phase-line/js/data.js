@@ -54,6 +54,11 @@ export const UNITS = {
             hint: 'Fires over hills at anything your side can see.' },
   truck:  { name: 'Supply truck', seats: 16,   short: 'Supply', sym: 'supply', move: 'wheel', cost: 70, hp: 28, speed: 14, vision: 85, radius: 3.6, turn: 1.8, armour: [4,4,4], weapons: [], supply: 400,
             hint: 'Rearms and repairs units parked nearby, and carries the material for trenches and bunkers.' },
+  // Part of every main base. Nobody commands these; they shoot at whatever comes near.
+  tower:  { name: 'Guard tower', fixed: true, short: 'Tower', sym: 'recon', move: 'track', cost: 60, hp: 80, speed: 0, vision: 170, radius: 2.6, turn: 0, armour: [24,24,24], weapons: ['hmg'], look: 'tower',
+            hint: 'Guards the base. Rebuilt after an attack.' },
+  nest:   { name: 'Missile post', fixed: true, short: 'Missile post', sym: 'at', move: 'track', cost: 80, hp: 70, speed: 0, vision: 170, radius: 2.8, turn: 0, armour: [30,30,20], weapons: ['tow','coax'], look: 'nest',
+            hint: 'Guards the base against armour. Rebuilt after an attack.' },
 };
 
 // How likely each vehicle's own ammunition is to throw its turret off when it is destroyed. Tanks that carry
@@ -70,13 +75,14 @@ export const RULES = {
   giveWay: { side: 7.5, ahead: 9, seconds: 1.9, wait: 2 }, // how far infantry clear a vehicle's path, how early, and how long before they return
   react: { leash: 100, help: 55, retreat: 38 }, // how far units chase an attacker, how near friends must be to join in, how far they fall back
   hide: { seconds: 18, linger: 60, near: 15, scout: 34, aim: 1.2, shock: 1.5 }, // firing time that gives a hidden unit away, ticks a shot counts for, how close it is found on foot and by scouts, ambush bonus
-  build: { reach: 60, max: 40 },
+  build: { reach: 60, max: 36 },
   prep: { margin: 16, quick: 3, grind: .22 }, // setting up before an invasion: how far behind the line you must stay, how much faster everyone works, and what the attack costs the enemy each second
   // Squad drills: ticks of warning before shells land, how far along a trench men go on clearing, how much cover is worth within `close` metres, what lying flat adds,
   // and fire at attack drones: how near, how many ticks to spot one, ticks between bursts, and the chance per burst for a full squad, a vehicle's guns and an anti-air vehicle.
   drill: { whistle: 10, clear: 42, close: 13, inside: .35, flat: .45, flak: { reach: 58, aa: 115, wake: 4, every: 5, squad: .11, turret: .07, guns: .13 } },
   // Shelling against men below ground: a shell within `near` metres came in with them, the rest lose all but `splash` of their force to the earth, and `last` of a squad always lives through it.
   dugIn: { near: 3, splash: .4, last: .25 },
+  homeRate: 2.2, // the main base repairs and rearms this many times faster than a supply truck
   zoneSupply: 2, // a zone you hold repairs and rearms like a supply truck, this many times slower
   digTime: 14, supplyRadius: 42, baseRadius: 62,
 };
@@ -105,7 +111,7 @@ export const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.35 };
 
 // Every nation's version of every role becomes a unit of its own, e.g. UNITS['usa.tank'].
 for (const [k, u] of Object.entries(UNITS)) u.role = k;
-for (const [id, n] of Object.entries(NATIONS)) for (const role of Object.keys(n.units)) { const o = n.units[role]; UNITS[`${id}.${role}`] = { ...UNITS[role], short: o.tag, ...o, role, nation: id }; }
+for (const [id, n] of Object.entries(NATIONS)) for (const role of Object.keys(n.units)) { const o = n.units[role]; UNITS[`${id}.${role}`] = { ...UNITS[role], short: o.tag, ...o, role, nation: id }; for (const k of ['tower', 'nest']) UNITS[`${id}.${k}`] = { ...UNITS[k], nation: id, arms: { hmg: 'Heavy machine gun', tow: n.units.at.arms.atgm } }; }
 export const unitKey = (role, nation) => UNITS[`${nation}.${role}`] ? `${nation}.${role}` : role;
 export const armName = (unit, w) => unit.arms?.[w] || WEAPONS[w].name;
 

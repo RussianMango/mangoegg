@@ -1,6 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import { bare } from './bare.js';
 import { Sim } from '../js/sim.js'; import { think } from '../js/ai.js'; import { mapOf } from '../js/map.js'; import { UNITS, GUNS, RULES, WEAPONS } from '../js/data.js';
-const field = (id = 'lipova', seed = 5) => { const s = new Sim({ map: mapOf(id), seed, setup: { forces: [[], []] } }); s.units.length = 0; s.index(); return s; }, run = (s, n, f) => { for (let i = 0; i < n; i++) { s.step(); f?.(s, i); } };
+const field = (id = 'lipova', seed = 5) => { const s = new Sim({ map: mapOf(id), seed, setup: { forces: [[], []] } }); return bare(s); }, run = (s, n, f) => { for (let i = 0; i < n; i++) { s.step(); f?.(s, i); } };
 // Open ground with nothing to hide in for `r` metres around, and a dug trench of the enemy's.
 const open = (s, r = 60) => { const m = s.map; for (let z = 40; z < 260; z += 8) for (let x = -240; x < 240; x += 8) { let ok = true; for (let q = 0; q < 24 && ok; q++) for (const k of [0, r * .35, r * .7, r]) { const c = m.cell(x + Math.cos(q * .262) * k, z + Math.sin(q * .262) * k); if (m.forest[c] || m.trench[c] || m.built[c] || m.urban[c] || m.water[c] || !m.cost.track[c]) { ok = false; break; } } if (ok && s.objectives.every(o => Math.hypot(o.x - x, o.z - z) > 20)) return [x, z]; } throw new Error('no open ground'); };
 const dig = (s, x, z, team = 1) => { s.works.push({ id: s.nextId++, k: 'trench', x, z, a: team ? Math.PI / 2 : -Math.PI / 2, team, owner: 0, t: 1 }); s.map.works(s.works); return s.works.at(-1); };

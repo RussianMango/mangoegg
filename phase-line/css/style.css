@@ -59,3 +59,4 @@ body:not(.playing) .game{display:none!important}.touch,.ph{display:none}
 @media(max-width:820px){#scene{left:8px;right:8px;bottom:8px;width:auto;grid-template-columns:104px minmax(0,1fr)}#face{width:104px;min-height:0}#scene>div{padding:10px 12px;min-height:0}#spoken{font-size:16px;margin:8px 0 12px}#speaker{font-size:21px}#eve{top:166px;flex-wrap:wrap;justify-content:center;gap:8px 12px;padding:8px 10px}#eve p{display:none}#eve button,#eve .go{padding:9px 12px;font-size:15px}#stockpile{font-size:24px}}
 body:has(#eve:not([hidden])) #feed{top:190px}@media(max-width:820px){body:has(#eve:not([hidden])) #feed{top:270px}}
 @media(max-width:820px){#camp header{top:58px}#eve>div{display:none}#eve{flex-wrap:nowrap;width:auto}body:has(#eve:not([hidden])) #feed{top:236px}#clock{white-space:nowrap;font-size:14px}}
+.side.hot b{animation:alarm .7s steps(2,jump-none) infinite}@keyframes alarm{from{color:#fff}to{color:#ff5847}}

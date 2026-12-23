@@ -1,6 +1,6 @@
 # Phase Line
 
-A 3D real-time strategy war game in the browser. Push the front line; your strength drains when the enemy holds more ground.
+A 3D real-time strategy war game in the browser. Push the front line, storm the enemy's base, and hold your own: losing it is the only way to lose.
 
 - `npm start`, then open http://localhost:8080
 - `npm test` runs the rules and computer-against-computer battles without graphics
@@ -11,6 +11,8 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 
 ## How it plays
 
+- **Bases:** each side's base has two guard towers, a missile post, bunkers, trenches, earth banks, sandbags, tank traps and wire, laid out the same for both sides. Attackers inside the headquarters ring wear it down while they outnumber the defenders there; at zero the battle is over. It recovers when they are gone, and lost posts and walls are replaced after 20 quiet seconds. Anything that returns is repaired, rearmed and mended about twice as fast as beside a truck. In a campaign defence the enemy's attack can also burn out, which wins the battle for you. The rules are in `js/base.js`, the look in `js/bases.js`.
+- **Flags:** both headquarters fly their army's flag, with one for each other nation playing in co-op. Every zone has a pole, and the flag on it climbs as the zone is taken.
 - **Campaign**: capture towns one by one, with a story, a few choices and two ways to win. Survivors carry over, and progress is kept in the browser.
 - **Damage stays**: ruins, craters, felled trees, wrecks and trenches are still there when you come back, until you pay to rebuild the place.
 - **Towns**: spend supplies on 21 kinds of building, each with two or three levels. Work takes weeks; End week passes one. Every kind of place also has one special building of its own, such as docks, an air wing or a headquarters.

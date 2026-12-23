@@ -1,6 +1,6 @@
 // Computer commander. Plays by the player's rules: same orders, same fog, same shop.
 import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
-import { BASES } from './map.js'; import { remember, raid, bounds, huntDrones } from './tactics.js';
+import { BASES } from './map.js'; import { HQ } from './base.js'; import { remember, raid, bounds, huntDrones } from './tactics.js';
 // How many of each the commander likes to have, compared with the others. Infantry carry the line and vehicles back them up.
 const MIX = { rifle: 16, tank: 3.4, ifv: 3, at: 4, recon: 1.1, mortar: 1.4, truck: 1, heli: 1.1, aa: .8, drone: 2.6, uav: .8 };
 const R = u => UNITS[u.type].role;
@@ -8,7 +8,7 @@ const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function think(sim, team) {
   if (sim.tick % 20 !== team * 10 || sim.winner != null || sim.prep != null) return;
-  const T = sim.teams[team], A = T.ai ??= { job: {}, want: null, target: null }, mine = sim.units.filter(u => u.team === team), foes = sim.units.filter(u => u.team !== team && u.seen > sim.tick), base = BASES[team];
+  const T = sim.teams[team], A = T.ai ??= { job: {}, want: null, target: null }, mine = sim.units.filter(u => u.team === team && !UNITS[u.type].fixed), foes = sim.units.filter(u => u.team !== team && u.seen > sim.tick), base = BASES[team];
   const known = remember(sim, team, A, mine, foes);
   // Shop: buy whatever the force is shortest of, leaning towards answers to what has been seen.
   if (!A.want) { const have = {}; for (const u of [...mine, ...T.queue]) have[R(u)] = (have[R(u)] || 0) + 1; const mix = { ...MIX }; if (foes.some(f => R(f) === 'heli')) mix.aa += 2.5;
@@ -39,12 +39,17 @@ export function think(sim, team) {
   // Garrisons: one unit stays on each held objective, infantry preferred.
   const threat = o => foes.filter(f => D(f, o) < 95).reduce((s, f) => s + UNITS[f.type].cost, 0), taken = new Set();
   const near = (o, list) => list.filter(u => !taken.has(u.id)).sort((a, b) => D(a, o) + UNITS[a.type].cost * .5 - D(b, o) - UNITS[b.type].cost * .5);
+  // The base comes first: whatever is closest turns back when it is attacked.
+  const home = { id: 'home', x: base.x, z: base.z, r: HQ.r }, peril = threat(home) + (sim.bases[team].hot ? 200 : 0); if (peril > 60) for (const u of near(home, fighters.filter(u => !['uav', 'mortar'].includes(R(u)))).slice(0, 2 + Math.ceil(peril / 110))) { taken.add(u.id); send(u, home, sim.bases[team].hot ? 'hq' : 'ghq'); }
   for (const o of sim.objectives) if (o.owner === team) for (const u of near(o, fighters.filter(u => !['heli', 'uav', 'drone', 'mortar'].includes(R(u)))).slice(0, threat(o) > 150 ? 3 : 1)) { taken.add(u.id); send(u, o, 'g' + o.id); }
   // Everyone else forms the main effort, plus a small detachment for undefended ground.
-  const open = sim.objectives.filter(o => o.owner !== team); if (!open.length) open.push({ id: 'base', x: BASES[1 - team].x, z: BASES[1 - team].z * .72, r: 60 }); // keep pushing the line
+  const open = sim.objectives.filter(o => o.owner !== team);
   let free = fighters.filter(u => !taken.has(u.id)); if (!free.length) return;
   const score = o => D(o, base) * .8 + threat(o) * .35 + free.reduce((s, u) => s + D(u, o), 0) / free.length + (A.target === o.id ? -70 : 0) + (Math.hypot(o.x, o.z) < 40 ? -30 : 0);
-  const [main, side] = open.sort((a, b) => score(a) - score(b)); A.target = main.id;
+  open.sort((a, b) => score(a) - score(b));
+  // With most of the ground in hand, go for their base. Once started, see it through unless the ground is lost again.
+  const held = sim.objectives.filter(o => o.owner === team).length, all = sim.objectives.length; A.storm = fighters.length >= (A.storm ? 4 : 8) && held >= all * (A.storm ? .4 : .6) && held > sim.objectives.filter(o => o.owner === 1 - team).length; if (A.storm || !open.length) open.unshift({ id: 'base', x: BASES[1 - team].x, z: BASES[1 - team].z, r: HQ.r });
+  const [main, side] = open; A.target = main.id;
   const split = side && free.length > 4 && threat(side) < 200 ? near(side, free.filter(u => R(u) !== 'tank' && R(u) !== 'mortar')).slice(0, Math.floor(free.length / 3)) : [];
   const busy = raid(sim, team, A, free, known, main, gun); free = free.filter(u => !busy.has(u.id));
   const near2 = fighters.filter(u => D(u, main) < 130).length;

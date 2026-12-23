@@ -1,10 +1,10 @@
 // The soldiers' voices: the recordings match their list, and nobody talks too much, over each other or from out of sight.
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
-import { Voices, TONE } from '../js/voices.js'; import { Sim } from '../js/sim.js'; import { mapOf } from '../js/map.js'; import { think } from '../js/ai.js';
+import { Voices, TONE } from '../js/voices.js'; import { bare } from './bare.js'; import { Sim } from '../js/sim.js'; import { mapOf } from '../js/map.js'; import { think } from '../js/ai.js';
 const file = f => new URL('../sound/' + f, import.meta.url), ARMIES = ['russia', 'ukraine', 'canada', 'poland', 'usa', 'nato'], LISTS = Object.fromEntries(ARMIES.map(n => [n, JSON.parse(fs.readFileSync(file(n + '.json'))).clips])), map = mapOf('stonebridge');
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const crew = (seed = 7) => { const said = [], V = new Voices({ say: (c, x, z, o) => said.push({ t: V.t + (o.delay || 0), of: c.sound.of, k: c.k, j: c.j, man: c.man, len: c.len, x, z }), radio: c => said.push({ t: V.t, k: c.k, j: c.j, len: c.len }), rand: dice(seed) }); for (const n of ARMIES) V.learn(n, LISTS[n], { of: n }); return [V, said]; };
-const field = () => { const s = new Sim({ map, nations: ['russia', 'ukraine'] }); s.units = []; s.index(); return s; };
+const field = () => { const s = new Sim({ map, nations: ['russia', 'ukraine'] }); bare(s); return s; };
 test('every kind of line is recorded, by more than one man, and the pieces do not overlap', () => { for (const n of ARMIES) { const clips = LISTS[n];
   for (const k in TONE) { const L = clips.filter(c => c[0] === k); assert.ok(L.length >= 2, k); assert.ok(new Set(L.map(c => c[2])).size > 1, `${n} ${k} by one man only`); } let end = 0; for (const [k, j, , at, len] of clips) { assert.ok(at >= end + .2 && len > .25 && len < 4, `${k} ${j}`); end = at + len; }
   const size = fs.statSync(file(n + '.mp3')).size; assert.ok(size < 1.2e6 && size > end * 3500, 'the sound file is as long as the list says'); } });
