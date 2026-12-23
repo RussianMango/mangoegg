@@ -111,7 +111,7 @@ export const DIFFICULTY = { easy: 0.7, normal: 1, hard: 1.35 };
 
 // Every nation's version of every role becomes a unit of its own, e.g. UNITS['usa.tank'].
 for (const [k, u] of Object.entries(UNITS)) u.role = k;
-for (const [id, n] of Object.entries(NATIONS)) for (const role of Object.keys(n.units)) { const o = n.units[role]; UNITS[`${id}.${role}`] = { ...UNITS[role], short: o.tag, ...o, role, nation: id }; for (const k of ['tower', 'nest']) UNITS[`${id}.${k}`] = { ...UNITS[k], nation: id, arms: { hmg: 'Heavy machine gun', tow: n.units.at.arms.atgm } }; }
+for (const [id, n] of Object.entries(NATIONS)) for (const role of Object.keys(n.units)) { const o = n.units[role]; UNITS[`${id}.${role}`] = { ...UNITS[role], short: o.tag, ...o, role, nation: id }; for (const k of ['tower', 'nest']) UNITS[`${id}.${k}`] = { ...UNITS[k], nation: id, arms: { hmg: 'Heavy machine gun', tow: n.units.at.arms.atgm, coax: n.units.tank.arms.coax } }; }
 export const unitKey = (role, nation) => UNITS[`${nation}.${role}`] ? `${nation}.${role}` : role;
 export const armName = (unit, w) => unit.arms?.[w] || WEAPONS[w].name;
 

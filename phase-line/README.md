@@ -11,6 +11,7 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 
 ## How it plays
 
+- **Vehicle sounds:** every engine is worked out from its cylinders, revs, gears and exhaust, with tracks or tyres under it, and every rotor from its blades and speed. Guns sound by calibre and real rate of fire, and tracers leave in step with them. A damaged engine misfires. `js/engines.js` and `js/guns.js` hold the figures; `js/baker.js` makes the sounds for the two armies on a separate thread as a battle opens. No recordings are used for these.
 - **Bases:** each side's base has two guard towers, a missile post, bunkers, trenches, earth banks, sandbags, tank traps and wire, laid out the same for both sides. Attackers inside the headquarters ring wear it down while they outnumber the defenders there; at zero the battle is over. It recovers when they are gone, and lost posts and walls are replaced after 20 quiet seconds. Anything that returns is repaired, rearmed and mended about twice as fast as beside a truck. In a campaign defence the enemy's attack can also burn out, which wins the battle for you. The rules are in `js/base.js`, the look in `js/bases.js`.
 - **Flags:** both headquarters fly their army's flag, with one for each other nation playing in co-op. Every zone has a pole, and the flag on it climbs as the zone is taken.
 - **Campaign**: capture towns one by one, with a story, a few choices and two ways to win. Survivors carry over, and progress is kept in the browser.

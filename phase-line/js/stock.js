@@ -1,0 +1,12 @@
+// Which vehicle sounds a battle needs, and how each is made. Keys: e:engine, r:what it rolls on, g:gun or missile.
+import { ENGINES, engine, ground } from './engines.js'; import { GUNS, gunfire } from './guns.js'; import { UNITS, WEAPONS } from './data.js'; import { NATIONS, striker } from './nations.js';
+// Vehicles with the same engine share one sound.
+const first = new Map(); for (const k in ENGINES) if (!first.has(ENGINES[k])) first.set(ENGINES[k], k);
+export const engineKey = look => ENGINES[look] ? 'e:' + first.get(ENGINES[look]) : null;
+export const gunKey = (type, w) => { const n = UNITS[type]?.arms?.[w]; return GUNS[n] ? 'g:' + n : null; };
+// The burst has to fit between two shots of the rules, whichever vehicle carries the gun.
+const pause = {}; for (const t in UNITS) for (const w of UNITS[t].weapons) { const k = gunKey(t, w); if (k) pause[k] = Math.min(pause[k] ?? 9, WEAPONS[w].reload); }
+export const reload = k => pause[k] ?? 1;
+export const TAKES = k => k[0] !== 'g' ? 1 : GUNS[k.slice(2)].rocket ? 2 : 3;
+export function bake(k) { const n = k.slice(2); return k[0] === 'e' ? engine(n) : k[0] === 'r' ? ground(n) : gunfire(GUNS[n], reload(k)); }
+export function needs(nations) { const out = new Set(['r:steel', 'r:pads', 'r:tyres']); for (const n of new Set(nations)) out.add(engineKey(striker(n))); for (const n of new Set(nations)) for (const r of [...Object.keys(NATIONS[n]?.units || {}), 'tower', 'nest']) { const t = `${n}.${r}`, D = UNITS[t]; if (!D) continue; const e = D.move !== 'foot' && engineKey(D.look); if (e) out.add(e); for (const w of D.weapons) { const g = gunKey(t, w); if (g) out.add(g); } } return [...out]; }

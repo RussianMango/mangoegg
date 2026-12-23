@@ -4,11 +4,11 @@ const R = Math.random, rr = (a, b) => a + (b - a) * R(), pick = a => a[R() * a.l
 export const make = s => new Float32Array(Math.ceil(s * RATE));
 export function low(d, f0, f1 = f0, poles = 2) { for (let p = 0; p < poles; p++) { let y = 0; for (let i = 0; i < d.length; i++) { const f = f0 * (f1 / f0) ** Math.min(1, i / d.length * 3), k = 1 - Math.exp(-TAU * f / RATE); d[i] = y += (d[i] - y) * k; } } return d; }
 export function high(d, f, poles = 1) { const k = 1 - Math.exp(-TAU * f / RATE); for (let p = 0; p < poles; p++) { let y = 0; for (let i = 0; i < d.length; i++) { y += (d[i] - y) * k; d[i] -= y; } } return d; }
-const mix = (out, d, at = 0, v = 1) => { const o = at * RATE | 0; for (let i = Math.max(0, -o); i < d.length && i + o < out.length; i++) out[i + o] += d[i] * v; return out; };
-const noise = (n, env) => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (R() * 2 - 1) * env(i / RATE); return d; };
-const peak = (d, to = .95) => { let m = 1e-9; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] *= to / m; return d; };
-const drive = (d, k) => { for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); return d; };
-const fade = (d, s = .02) => { const n = s * RATE | 0; for (let i = 0; i < n && i < d.length; i++) d[d.length - 1 - i] *= i / n; return d; };
+export const mix = (out, d, at = 0, v = 1) => { const o = at * RATE | 0; for (let i = Math.max(0, -o); i < d.length && i + o < out.length; i++) out[i + o] += d[i] * v; return out; };
+export const noise = (n, env) => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (R() * 2 - 1) * env(i / RATE); return d; };
+export const peak = (d, to = .95) => { let m = 1e-9; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] *= to / m; return d; };
+export const drive = (d, k) => { for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); return d; };
+export const fade = (d, s = .02) => { const n = s * RATE | 0; for (let i = 0; i < n && i < d.length; i++) d[d.length - 1 - i] *= i / n; return d; };
 
 // A gunshot is four things: the crack, the muzzle blast, the chest thump, and the tail rolling off the landscape.
 export function shot(p) { const { dur = 1, crack = 1, crackT = .0012, body = 1, cut = 2400, cut2 = 500, bodyT = .035, thump = .7, f0 = 170, f1 = 55, thumpT = .05, tail = .2, tailCut = 700, tailT = .28, echoes = 3, k = 1.8, ring = 0 } = p, v = rr(.93, 1.07), n = dur * RATE | 0, out = new Float32Array(n);
@@ -41,15 +41,11 @@ function bird() { const out = make(rr(.5, 1.1)); let t = 0; while (t < out.lengt
 function crow() { const out = make(1.5); for (let c = 0; c < 2 + (R() * 2 | 0); c++) { const n = .24 * RATE | 0, d = new Float32Array(n); let ph = 0; for (let i = 0; i < n; i++) { const q = i / n; ph += TAU * (470 + 120 * Math.sin(q * 3)) / RATE; let v = 0; for (let h = 1; h < 9; h++) v += Math.sin(ph * h + R() * .7) / h ** .5 * (h > 2 && h < 6 ? 1.6 : .6); d[i] = v * Math.sin(Math.PI * q) ** .6; } mix(out, d, c * .42, 1); } return peak(high(out, 500), .8); }
 function radio(words) { const out = make(.18 + words * .16); mix(out, high(noise(.05 * RATE | 0, t => Math.exp(-t / .018)), 1200), 0, .8); let ph = 0; for (let i = .06 * RATE | 0; i < out.length - .07 * RATE; i++) { const t = i / RATE, w = Math.max(0, Math.sin(t * 19 + Math.sin(t * 7) * 1.4)); ph += TAU * (118 + 22 * Math.sin(t * 9)) / RATE; let v = 0; const f = 700 + 500 * Math.sin(t * 13 + 1); for (let h = 2; h < 18; h++) { const e = Math.abs(h * 120 - f) / 260; v += Math.sin(ph * h) * Math.exp(-e * e); } out[i] += v * w * .5 + (R() * 2 - 1) * .13; } mix(out, high(noise(.06 * RATE | 0, t => Math.exp(-t / .02)), 900), out.length / RATE - .07, .9); return fade(peak(drive(low(high(out, 420, 2), 2700), 2.2), .8), .01); }
 
-// Loops are cross-faded end to start so they never click.
-function loop(s, f) { const x = .4 * RATE | 0, n = s * RATE | 0, raw = f(n + x), out = raw.slice(0, n); for (let i = 0; i < x; i++) { const k = i / x; out[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k); } let mid = 0; for (const v of out) mid += v / n; for (let i = 0; i < n; i++) out[i] -= mid; return peak(out, .9); }
-const pulses = (n, hz, rough, f) => { const d = new Float32Array(n); let t = 0; while (t < n) { const a = rr(1 - rough, 1), L = Math.min(n - t, RATE / hz * 2 | 0); for (let i = 0; i < L; i++) d[t + i | 0] += a * f(i / RATE, i / L); t += RATE / hz * rr(1 - rough * .06, 1 + rough * .06) | 0; } return d; };
+// To an even loudness rather than an even peak, with the peaks rounded off.
+export const even = (d, to) => { let q = 0; for (const v of d) q += v * v; const k = to / Math.sqrt(q / d.length + 1e-12); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); return d; };
+// Loops are cross-faded end to start so they never click. steady: the end is in step with the start, so a plain blend is right.
+export function loop(s, f, steady) { const x = .4 * RATE | 0, n = s * RATE | 0, raw = f(n + x), out = raw.slice(0, n); for (let i = 0; i < x; i++) { const k = i / x; out[i] = steady ? raw[i] * k + raw[n + i] * (1 - k) : raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k); } let mid = 0; for (const v of out) mid += v / n; for (let i = 0; i < n; i++) out[i] -= mid; return peak(out, .9); }
 const LOOPS = {
-  diesel: n => { const d = pulses(n, 34, .5, (t, q) => Math.sin(TAU * 62 * t) * Math.exp(-t * 46) + (R() * 2 - 1) * .5 * Math.exp(-t * 90)); mix(d, low(noise(n, () => 1), 420, 420), 0, .5); for (let i = 0; i < n; i += RATE / 21 * rr(.8, 1.2) | 0) mix(d, high(noise(.02 * RATE | 0, t => Math.exp(-t / .004)), 1400), i / RATE, rr(.05, .2)); return low(d, 2400, 2400, 1); }, // tracks clatter over the engine
-  truck: n => { const d = pulses(n, 46, .3, t => Math.sin(TAU * 84 * t) * Math.exp(-t * 60) + (R() * 2 - 1) * .3 * Math.exp(-t * 130)); return mix(low(d, 1500, 1500), low(noise(n, () => 1), 300, 300), 0, .5); },
-  turbine: n => { const d = low(noise(n, () => 1), 1300, 1300); for (let i = 0; i < n; i++) { const t = i / RATE; d[i] = d[i] * 1.6 + Math.sin(TAU * 1240 * t + Math.sin(t * 3) * .8) * .05 + Math.sin(TAU * 2110 * t) * .025; } return mix(d, low(noise(n, () => 1), 170, 170), 0, 2.2); },
-  rotor: n => { const d = pulses(n, 18, .12, (t, q) => (R() * 2 - 1) * .55 * Math.exp(-(((q - .1) / .09) ** 2)) + Math.sin(TAU * 54 * t) * Math.exp(-t * 34) * 1.3); low(d, 1000, 1000, 1); return mix(d, low(noise(n, () => 1), 2300, 2300), 0, .16); },
-  prop: n => { const d = new Float32Array(n), ph = [0, 0, 0, 0]; for (let i = 0; i < n; i++) { const t = i / RATE; let v = 0; for (let m = 0; m < 4; m++) { ph[m] += (182 + m * 5.3 + 3 * Math.sin(t * (2 + m) + m)) / RATE; const p = ph[m] % 1; v += (p * 2 - 1) * .3 + Math.sin(TAU * ph[m] * 4) * .12; } d[i] = v; } return high(low(d, 2600, 2600, 1), 260); },
   wind: n => { const d = low(noise(n, () => 1), 520, 520), e = low(noise(n, () => 1), 1500, 1500); for (let i = 0; i < n; i++) { const t = i / RATE; d[i] = d[i] * (.6 + .4 * Math.sin(t * .8)) + e[i] * .16 * (.5 + .5 * Math.sin(t * 1.9 + 2)) ** 2; } return high(d, 60); },
   fire: n => { const d = low(noise(n, () => .5), 480, 480); for (let i = 0; i < n / RATE * 34; i++) mix(d, high(noise(rr(.002, .014) * RATE | 0, t => Math.exp(-t / .003)), 900), rr(.01, n / RATE - .025), rr(.1, .7)); return d; },
 };

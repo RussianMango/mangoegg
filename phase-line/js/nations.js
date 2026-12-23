@@ -78,3 +78,4 @@ export const BATTERY = {
   russia:  { mortar: '2S12 Sani', barrage: '2S19 Msta-S', guided: 'Krasnopol', rolling: '2S19 Msta-S battery', rockets: 'BM-21 Grad', smoke: '152 mm smoke shells' },
 };
 export const NATION_IDS = ['usa', 'nato', 'ukraine', 'canada', 'poland', 'russia'];
+export const striker = nation => ({ ukraine: 'fpv', russia: 'loiter', poland: 'warmate' })[nation] || 'switchblade'; // the attack drone each army throws

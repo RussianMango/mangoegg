@@ -87,7 +87,7 @@ const turret = (hull, t, seat, muzzle, more) => ({ hull, turret: t, seat, muzzle
 const parts = () => [new Rig(), new Rig()];
 export const build = {};
 export const FIXED = new Set(['puma20', 'raven', 'flyeye', 'orlan']); // aeroplanes, which must keep moving
-export const striker = nation => ({ ukraine: 'fpv', russia: 'loiter', poland: 'warmate' })[nation] || 'switchblade'; // the attack drone each army throws
+export { striker } from './nations.js';
 export const coats = {}; // a few machines wear another paint than the rest of their army: look → [paint, scheme]
 
 // ---- tanks ----
