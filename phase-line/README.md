@@ -23,9 +23,11 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 - **Cover**: units in trees, bushes and houses are hidden until they fire from one spot for about 20 seconds, or an enemy walks right up.
 - **Building**: near a supply truck, build trenches, sandbags, bunkers, tank positions, tank traps, minefields and barbed wire from its load.
 - **Riding**: infantry ride in fighting vehicles, trucks, tanks and transport helicopters, and jump off under fire.
+- **Mobile mode**: Settings on the main menu. Phones start with it on. One bar of four buttons, sheets that slide up, and touch controls: tap to pick, tap to order, hold and drag to pick a group.
 
 | File | What it does |
 | --- | --- |
+| `js/phone.js`, `css/phone.css` | Mobile mode: the phone screens and touch controls |
 | `js/data.js` | Every role, weapon and balance number |
 | `js/nations.js` | The six armies and their real equipment |
 | `js/net.js` | Online co-op: the host runs the battle, friends send orders |
