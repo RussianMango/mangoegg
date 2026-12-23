@@ -12,7 +12,7 @@ export const NATIONS = {
     mortar: { name: 'M1129 mortar carrier', tag: 'M1129', look: 'm1129', move: 'wheel', arms: { mortar: 'M120 120 mm mortar' } },
     heli:   { name: 'AH-64E Apache', tag: 'Apache', look: 'apache', arms: { hellfire: 'AGM-114 Hellfire', chain30: 'M230 chain gun' } },
     uav:    { name: 'RQ-20 Puma', tag: 'Puma', look: 'wing' }, truck: { name: 'M1083 truck', tag: 'M1083', look: 'fmtv' } } },
-  canada: { name: 'Canada', short: 'Canada', camo: 1, paint: '#5d6845', cloth: '#5a6640', vest: '#46502f', band: null, units: {
+  canada: { name: 'Canada', short: 'Canada', camo: 1, paint: '#5d6845', kit: 'cadpat', fatigue: 7, cloth: '#8d8763', vest: '#5a5a3e', band: null, units: {
     rifle:  { name: 'Rifle section', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'C7A2 rifles', mg: 'C9A2', law: 'Carl Gustaf M3', frag: 'C13 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'Spike LR2', rifle: 'C8A3 carbines' } },
     drone:  { name: 'Switchblade team', tag: 'Switchblade', arms: { fpv: 'Switchblade 600', rifle: 'C8A3 carbines' } },
