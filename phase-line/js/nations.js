@@ -56,7 +56,7 @@ export const NATIONS = {
     mortar: { name: 'Bars-8MMK', tag: 'Bars-8', look: 'bars', move: 'wheel', cost: 125, arms: { mortar: '120 mm mortar' } },
     heli:   { name: 'Mi-24P', tag: 'Mi-24P', look: 'mi24', seats: 8, hp: 68, speed: 25, arms: { hellfire: 'Shturm missiles', chain30: 'GSh-30-2K' } },
     uav:    { name: 'Mavic 3', tag: 'Mavic 3', look: 'quad' }, truck: { name: 'KrAZ-6322', tag: 'KrAZ', look: 'kraz' } } },
-  russia: { name: 'Russia', short: 'Russia', camo: 4, paint: '#56603f', cloth: '#5b6243', vest: '#434a30', band: '#e8e8e4', units: {
+  russia: { name: 'Russia', short: 'Russia', camo: 4, paint: '#56603f', kit: 'ratnik', fatigue: 5, cloth: '#a0a180', vest: '#8a8c6c', band: '#e8e8e4', units: {
     rifle:  { name: 'Motor rifle squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-12 rifles', mg: 'PKM', law: 'RPG-7V2', frag: 'RGN grenades' } },
     at:     { name: 'Kornet team', tag: 'Kornet', arms: { atgm: '9M133 Kornet', rifle: 'AK-12 rifles' } },
     drone:  { name: 'Lancet team', tag: 'Lancet', arms: { fpv: 'ZALA Lancet', rifle: 'AK-12 rifles' } },
