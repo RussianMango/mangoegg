@@ -69,12 +69,14 @@ export const RULES = {
   // Squad drills: ticks of warning before shells land, how far along a trench men go on clearing, how much cover is worth within `close` metres, what lying flat adds,
   // and fire at attack drones: how near, how many ticks to spot one, ticks between bursts, and the chance per burst for a full squad, a vehicle's guns and an anti-air vehicle.
   drill: { whistle: 10, clear: 42, close: 13, inside: .35, flat: .45, flak: { reach: 58, aa: 115, wake: 4, every: 5, squad: .11, turret: .07, guns: .13 } },
+  // Shelling against men below ground: a shell within `near` metres came in with them, the rest lose all but `splash` of their force to the earth, and `last` of a squad always lives through it.
+  dugIn: { near: 3, splash: .4, last: .25 },
   digTime: 14, supplyRadius: 42, baseRadius: 62,
 };
 // Field works. A supply truck within RULES.build.reach is all they need: the material comes off its load.
 // w and d are the footprint in metres, time is seconds of work, hp is how much shelling it stands (none: it cannot be knocked out).
 export const WORKS = {
-  trench: { name: 'Trench',        cost: 70,  time: 14, w: 26, d: 5,  hint: 'Two teams fight from it. Best cover against shells.' },
+  trench: { name: 'Trench',        cost: 70,  time: 14, w: 26, d: 5,  hint: 'Two teams fight from it. Shelling alone cannot wipe them out.' },
   bags:   { name: 'Sandbags',      cost: 35,  time: 6,  w: 14, d: 3,  hp: 90,  hint: 'Quick cover for one squad.' },
   bunker: { name: 'Bunker',        cost: 130, time: 22, w: 9,  d: 7,  hp: 320, hint: 'One squad behind logs and earth. Very hard to dig out.' },
   berm:   { name: 'Tank position', cost: 60,  time: 12, w: 9,  d: 10, hp: 260, hint: 'Earth bank for one vehicle. Much harder to hit from the front.' },
@@ -86,7 +88,7 @@ export const WORKS = {
 // wide and deep are half the size of the target area in metres; march is how far the fire walks towards the enemy; screen is seconds of smoke.
 export const GUNS = {
   mortar:  { name: 'Mortars',         cost: 60,  cooldown: 20, delay: 4,  shells: 10, over: 5,   scatter: 14,  dmg: 26,  radius: 7,  pen: 40,  hint: 'Quick and cheap. Good against infantry in the open.' },
-  barrage: { name: 'Howitzers',       cost: 120, cooldown: 45, delay: 8,  shells: 12, over: 6,   scatter: 26,  dmg: 42,  radius: 10, pen: 90,  hint: 'Heavy shells for groups, bunkers and trenches.' },
+  barrage: { name: 'Howitzers',       cost: 120, cooldown: 45, delay: 8,  shells: 12, over: 6,   scatter: 26,  dmg: 42,  radius: 10, pen: 90,  hint: 'Heavy shells for groups and bunkers. Pins men in trenches, so storm behind it.' },
   guided:  { name: 'Guided shells',   cost: 170, cooldown: 40, delay: 6,  shells: 2,  over: 1.2, scatter: 1.5, dmg: 150, radius: 7,  pen: 260, hint: 'Two shells on one exact spot. Destroys a parked tank or a bunker, misses anything that drives off.' },
   rolling: { name: 'Rolling barrage', cost: 220, cooldown: 70, delay: 8,  shells: 30, over: 15,  wide: 34, deep: 10, march: 110, dmg: 38, radius: 9, pen: 70, hint: 'A wall of shells that walks towards the enemy. Advance behind it.' },
   rockets: { name: 'Rocket salvo',    cost: 280, cooldown: 90, delay: 10, shells: 40, over: 6,   scatter: 46,  dmg: 36,  radius: 9,  pen: 70,  hint: 'Forty rockets over a wide area. Keep your own troops well clear.' },

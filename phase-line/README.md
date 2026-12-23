@@ -21,6 +21,7 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 - **Storm** (N): infantry run at a trench or house without stopping, clear it and hold it. Pin the defenders with fire first. Vehicles hang back and shoot.
 - **The computer** remembers where it saw you, moves squads from cover to cover, and storms trenches with one group firing while another goes in.
 - **Cover**: units in trees, bushes and houses are hidden until they fire from one spot for about 20 seconds, or an enemy walks right up.
+- **Trenches and bunkers**: most shells hit the earth instead of the men, and shelling alone always leaves about a quarter of a squad alive. It still pins them down, so storm in behind it.
 - **Building**: near a supply truck, build trenches, sandbags, bunkers, tank positions, tank traps, minefields and barbed wire from its load.
 - **Riding**: infantry ride in fighting vehicles, trucks, tanks and transport helicopters, and jump off under fire.
 - **Mobile mode**: Settings on the main menu. Phones start with it on. One bar of four buttons, sheets that slide up, and touch controls: tap to pick, tap to order, hold and drag to pick a group.
