@@ -14,9 +14,9 @@ export const LAND_N = 40, LAND_CELL = 16; // who holds each patch of ground: 1 i
 export class Sim {
   constructor({ seed = 7, difficulty = 'normal', map, saved, players = [], nations = ['nato', 'russia'], setup = null } = {}) {
     map ??= mapOf(saved?.place); this.map = map; this.events = [];
-    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.prep ??= null; this.guns ??= [1, 1]; this.began ??= 0; this.grind ??= 0; this.clock ??= null; this.scars = unpack(map, s.scars); map.harm(this.scars); this.rand = rng(rand); for (const P of [...this.teams, ...this.players]) if (typeof P.strikeCd !== 'object') P.strikeCd = {}; for (const k of this.strikes) { k.k ??= 'barrage'; k.fall ??= []; } } /* older saves had one kind of artillery */
+    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.prep ??= null; this.guns ??= [1, 1]; this.began ??= 0; this.grind ??= 0; this.clock ??= null; this.flares ??= []; this.scars = unpack(map, s.scars); map.harm(this.scars); this.rand = rng(rand); for (const P of [...this.teams, ...this.players]) if (typeof P.strikeCd !== 'object') P.strikeCd = {}; for (const k of this.strikes) { k.k ??= 'barrage'; k.fall ??= []; } } /* older saves had one kind of artillery */
     else {
-      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], guns: Q.guns || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], strikes: [], wrecks: [], works: [], prep: Q.prep ?? null, began: 0, grind: Q.grind || 0, clock: Q.clock || null, push: Q.push || 0, scars: unpack(map, Q.scars || scarred(map)), winner: null, players: players.map(p => ({ ...p, points: setup?.points?.[0] ?? RULES.startPoints, strikeCd: {}, ack: 0 })) });
+      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], guns: Q.guns || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], flares: [], strikes: [], wrecks: [], works: [], prep: Q.prep ?? null, began: 0, grind: Q.grind || 0, clock: Q.clock || null, push: Q.push || 0, scars: unpack(map, Q.scars || scarred(map)), winner: null, players: players.map(p => ({ ...p, points: setup?.points?.[0] ?? RULES.startPoints, strikeCd: {}, ack: 0 })) });
       this.rand = rng(seed); map.harm(this.scars); map.works([]);
       this.land = Array.from({ length: LAND_N ** 2 }, (_, k) => (k / LAND_N | 0) * LAND_CELL - HALF + 8 > map.front((k % LAND_N) * LAND_CELL - HALF + 8) + (Q.push || 0) ? 1 : -1);
       this.objectives = map.objectives.map(o => { const back = Q.attacker != null && Math.abs(o.z - map.front(o.x)) > 55 ? (o.z > 0 ? 0 : 1) : Q.attacker === 1 ? 0 : -1; return { ...o, owner: back, prog: back < 0 ? 0 : back ? -100 : 100 }; });
@@ -45,7 +45,9 @@ export class Sim {
   // The time of day, or null in a battle without a clock, which stays in daylight. It stands still while the defenders set up.
   get hour() { return this.clock && later(this.clock, this.prep != null ? 0 : Math.max(0, this.time) / 60); }
   // How far a unit sees now. A flash in the dark gives away whoever fired.
-  sight(u, t) { const D = UNITS[u.type]; if (!this.dark) return D.vision; return D.vision * (1 - this.dark * loss(u.type) * (t && this.tick - t.fired < 30 ? .3 : 1)); }
+  sight(u, t) { const D = UNITS[u.type]; if (!this.dark) return D.vision; return D.vision * (1 - this.dark * loss(u.type) * (t && this.tick - t.fired < 30 ? .3 : 1) * (t ? 1 - this.glow(t.x, t.z) : 1)); }
+  // How brightly a flare lights this spot: 1 under it, fading out towards the edge of its circle.
+  glow(x, z) { let g = 0; for (const f of this.flares) g = Math.max(g, clamp((1 - Math.hypot(x - f.x, z - f.z) / f.r) * 4, 0, 1)); return g; }
   get time() { return (this.tick - (this.began || 0)) * DT; }
 
   nationOf(team, owner) { return (team === 0 && this.players[owner]?.nation) || this.nations[team]; }
@@ -108,13 +110,13 @@ export class Sim {
   // Artillery. `ready` says whether a kind can be paid for and has reloaded.
   // Batteries and lookouts in nearby towns make the player's guns cheaper and quicker: `guns` is [cost, wait].
   fee(k, t = 0) { return t ? GUNS[k].cost : Math.round(GUNS[k].cost * this.guns[0] / 5) * 5; }
-  ready(P, k) { return this.prep == null && Object.hasOwn(GUNS, k) && P.points >= this.fee(k, P === this.teams[1] ? 1 : 0) && !(P.strikeCd[k] > 0); }
+  ready(P, k) { return this.prep == null && Object.hasOwn(GUNS, k) && (!GUNS[k].burn || darkness(this.hour) > .15) && P.points >= this.fee(k, P === this.teams[1] ? 1 : 0) && !(P.strikeCd[k] > 0); }
   strike(team, k, x, z, owner) { const P = this.purse(team, owner); if (!this.ready(P, k)) return false; const S = GUNS[k];
     P.points -= this.fee(k, team); P.strikeCd[k] = S.cooldown * (team ? 1 : this.guns[1]); this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [], owner: owner ?? 0 }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
   // Shells are aimed one at a time and seen falling for a moment before they land.
   shell(q) { const S = GUNS[q.k], done = (S.shells - q.left) / Math.max(1, S.shells - 1), side = q.team ? 1 : -1; let x, z; if (S.scatter) { const a = this.rand() * 6.283, r = S.scatter * Math.sqrt(this.rand()); x = q.x + Math.cos(a) * r; z = q.z + Math.sin(a) * r; } else { x = q.x + (S.screen ? (done * 2 - 1) * S.wide : (this.rand() * 2 - 1) * S.wide); z = q.z + (this.rand() * 2 - 1) * S.deep + side * (S.march || 0) * done; }
     q.left--; q.at += S.over / S.shells / DT; q.fall.push([x, z, this.tick + 6]); this.emit('fall', { x, z, k: q.k, team: q.team }); }
-  burst(q, x, z) { const S = GUNS[q.k]; if (!S.screen) return this.blast(x, z, S, S.pen, 40, 0, -1, .8, true, q.k, this.nationOf(q.team, q.owner ?? 0)); this.smokes.push({ x, z, r: S.radius, until: this.tick + S.screen / DT }); this.emit('screen', { x, z }); }
+  burst(q, x, z) { const S = GUNS[q.k]; if (S.burn) { this.flares.push({ x, z, r: S.radius, until: this.tick + S.burn / DT }); return this.emit('flare', { x, z }); } if (!S.screen) return this.blast(x, z, S, S.pen, 40, 0, -1, .8, true, q.k, this.nationOf(q.team, q.owner ?? 0)); this.smokes.push({ x, z, r: S.radius, until: this.tick + S.screen / DT }); this.emit('screen', { x, z }); }
 
   // ---- riding ------------------------------------------------------------
   riders(v) { return UNITS[v.type].seats ? this.units.filter(u => u.in === v.id && u.hp > 0) : []; }
@@ -333,7 +335,7 @@ export class Sim {
     }
     this.separate(); this.skirt(); for (const u of this.units) if (u.in) { const v = this.byId.get(u.in); if (!v || v.hp <= 0) { u.in = 0; continue; } Object.assign(u, { x: v.x, z: v.z, px: v.px, pz: v.pz, a: v.a, pa: v.pa, moving: false }); }
     flak(this); for (const s of this.shots) { s.t += DT; const t = this.byId.get(s.to); if (s.hit && t && t.hp > 0) { s.tx = t.x; s.tz = t.z; } if (s.t >= s.T) { s.done = true; this.impact(s); } }
-    this.shots = this.shots.filter(s => !s.done); this.smokes = this.smokes.filter(s => s.until > this.tick);
+    this.shots = this.shots.filter(s => !s.done); this.smokes = this.smokes.filter(s => s.until > this.tick); if (this.flares.length) this.flares = this.flares.filter(s => s.until > this.tick);
     for (const q of this.strikes) { while (q.left > 0 && this.tick >= q.at) this.shell(q); for (const [x, z, at] of q.fall) if (at <= this.tick) this.burst(q, x, z); q.fall = q.fall.filter(f => f[2] > this.tick); }
     this.strikes = this.strikes.filter(q => q.left > 0 || q.fall.length);
     if (this.units.some(u => u.hp <= 0)) { this.units = this.units.filter(u => u.hp > 0); this.index(); }
@@ -375,10 +377,10 @@ export class Sim {
   }
   // What a side can see, as an 80x80 grid. Used only for drawing the fog.
   fog(team, out) { out.fill(0); this.dark = darkness(this.hour); const m = this.map, R = 112;
-    for (const u of this.units) { if (u.team !== team || u.in) continue; const V = this.sight(u), y0 = m.surface(u.x, u.z) + this.eye(u);
+    for (const u of this.units) { if (u.team !== team || u.in) continue; const near = this.sight(u), V = this.flares.length && this.dark ? UNITS[u.type].vision : near, y0 = m.surface(u.x, u.z) + this.eye(u);
       for (let r = 0; r < R; r++) { const a = r / R * 6.2832, c = Math.cos(a), s = Math.sin(a); let top = -9, wood = 0;
         for (let d = 3; d < V; d += 6) { const x = u.x + c * d, z = u.z + s * d; if (Math.abs(x) >= HALF || Math.abs(z) >= HALF) break; const k = m.cell(x, z), g = m.ground(x, z), sl = (g + 1.7 - y0) / d;
-          if (sl >= top - .012) out[((z + HALF) / FOG_CELL | 0) * FOG_N + ((x + HALF) / FOG_CELL | 0)] = 255; else if (wood > 11) break;
+          if (sl >= top - .012) { if (d < near || this.glow(x, z) > .3) out[((z + HALF) / FOG_CELL | 0) * FOG_N + ((x + HALF) / FOG_CELL | 0)] = 255; } else if (wood > 11) break;
           top = Math.max(top, (g - y0) / d); if (m.forest[k] && (wood += 6) > 11) top = Math.max(top, (g + 9 - y0) / d); if (m.built[k]) top = Math.max(top, (g + m.built[k] - y0) / d); } } }
     return out; }
 }

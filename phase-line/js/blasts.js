@@ -52,7 +52,7 @@ const HEAVY = { usa: 'mlrs', canada: 'mlrs', nato: 'mlrs' }, small = n => /^81/.
 // k: the weapon or the kind of artillery that caused it, n: the army it belongs to.
 const FROM = { frag: () => 'frag', law: () => 'rocket', atgm: () => 'heat', tow: () => 'heat', refleks: () => 'heat', hellfire: () => 'heat', fpv: () => 'drone', mortar: n => small(n) ? 'mortar81' : 'mortar', barrage: howitzer, rolling: howitzer, guided: () => 'guided', rockets: racks, mine: () => 'mine' };
 export const blastKey = (k, n, r = 8) => 'b:' + (FROM[k] ? FROM[k](n) : BLASTS[k] ? k : r > 6 ? 'tank' : 'rocket');
-export const launchKey = (k, n) => 'o:' + (k === 'mortar' ? 'tube' : k === 'rockets' ? racks(n) : 'gun'), flightKey = k => 'w:' + (k === 'mortar' ? 'mortar' : k === 'rockets' ? 'rocket' : 'shell');
+export const launchKey = (k, n) => 'o:' + (k === 'mortar' || k === 'flare' ? 'tube' : k === 'rockets' ? racks(n) : 'gun'), flightKey = k => 'w:' + (k === 'mortar' || k === 'flare' ? 'mortar' : k === 'rockets' ? 'rocket' : 'shell');
 export function blastsFor(nations) { const out = new Set(['frag', 'rocket', 'drone', 'heat', 'tank', 'guided', 'mine', 'fuel', 'ammo', 'pop'].map(k => 'b:' + k)); for (const k in DEBRIS) out.add('x:' + k); for (const k in FLIGHT) out.add('w:' + k); for (const k in COOKING) out.add('c:' + k); for (const n of nations) for (const k of ['mortar', 'barrage', 'rockets']) { out.add(blastKey(k, n)); out.add(launchKey(k, n)); } return out; }
 // How loud a blast is, and how far it carries.
 export const reachOf = k => { const s = width(BLASTS[k.slice(2)]); return { v: Math.min(1.5, .62 + .32 * s), size: Math.min(235, 28 + 72 * s), wet: Math.min(.6, .3 + s * .08), s }; };

@@ -22,6 +22,8 @@ export function think(sim, team) {
     if (wide >= 6 && gun('rockets') && clear(f, 66)) sim.strike(team, 'rockets', f.x, f.z); else if (n >= 3 && gun('barrage') && clear(f, 42)) sim.strike(team, 'barrage', f.x, f.z);
     else if (tank && gun('guided', 1.8)) sim.strike(team, 'guided', tank.x, tank.z); else if (n >= 2 && UNITS[f.type].move === 'foot' && gun('mortar', 3) && clear(f, 28)) sim.strike(team, 'mortar', f.x, f.z); }
 
+  // Flares: in the dark, light up known enemies that several of ours could see and shoot by it, but never our own men.
+  if (sim.dark > .5 && gun('flare', 3)) { const armed = mine.filter(u => u.w.length && !u.in), at = known.filter(k => !k.air && !sim.glow(k.x, k.z) && clear(k, 46)).map(k => ({ k, n: armed.filter(u => D(u, k) < 150).length })).sort((a, b) => b.n - a.n)[0]; if (at && at.n >= 3 && sim.rand() < .25) sim.strike(team, 'flare', at.k.x, at.k.z); }
   huntDrones(sim, team, A, mine, gun);
   // Fire from someone nobody can see: after a few hits, shell the trees or houses it seems to come from.
   if (gun('barrage', 1)) { const n = {}; for (const u of mine) if (u.hit && !u.hit.remote && sim.tick - u.hit.at < 80) { const b = sim.byId.get(u.hit.by); if (b && !sim.visible(b, team)) (n[b.id] ??= { x: b.x, z: b.z, n: 0 }).n++; } const s = Object.values(n).sort((a, b) => b.n - a.n)[0]; if (s && s.n >= 2 && sim.rand() < .12 && !mine.some(u => D(u, s) < 38)) sim.strike(team, 'barrage', s.x + (sim.rand() - .5) * 24, s.z + (sim.rand() - .5) * 24); }

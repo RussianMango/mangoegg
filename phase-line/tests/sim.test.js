@@ -116,8 +116,8 @@ test('every player starts with 1000 points, alone, in co-op and in the campaign'
 
 test('artillery: every kind lands where it should, costs what it says and reloads on its own', () => {
   for (const id of NATION_IDS) assert.deepEqual(Object.keys(BATTERY[id]).sort(), Object.keys(GUNS).sort());
-  for (const k in GUNS) { const S = GUNS[k], s = new Sim({ map }); bare(s); const P = s.teams[0], had = P.points, land = []; assert.ok(s.command(0, 'strike', [10, 20, k])); assert.equal(P.points, had - S.cost); assert.equal(s.strike(0, k, 0, 0), false); assert.ok(s.ready(P, k === 'mortar' ? 'smoke' : 'mortar'));
-    for (let i = 0; i < (S.delay + S.over + 2) * 10; i++) { s.step(); land.push(...s.events.filter(e => e.t === (S.screen ? 'screen' : 'boom'))); s.events.length = 0; }
+  for (const k in GUNS) { const S = GUNS[k], s = new Sim({ map, setup: { clock: { h: 22, moon: 0, day: 0 } } }); bare(s); const P = s.teams[0], had = P.points, land = []; assert.ok(s.command(0, 'strike', [10, 20, k])); assert.equal(P.points, had - S.cost); assert.equal(s.strike(0, k, 0, 0), false); assert.ok(s.ready(P, k === 'mortar' ? 'smoke' : 'mortar'));
+    for (let i = 0; i < (S.delay + S.over + 2) * 10; i++) { s.step(); land.push(...s.events.filter(e => e.t === (S.burn ? 'flare' : S.screen ? 'screen' : 'boom'))); s.events.length = 0; }
     assert.equal(land.length, S.shells, k); assert.equal(s.strikes.length, 0); for (const e of land) if (S.scatter) assert.ok(Math.hypot(e.x - 10, e.z - 20) <= S.scatter + .01); else assert.ok(Math.abs(e.x - 10) <= S.wide + .01 && e.z <= 20 + S.deep && e.z >= 20 - (S.march || 0) - S.deep);
     for (let i = 0; i < S.cooldown * 10; i++) s.step(); P.points = 999; assert.ok(s.ready(P, k), k + ' reloads'); }
   const s = new Sim({ map }); for (const a of [[0, 0], [0, 0, 'toString'], [0, 0, null], [NaN, 0, 'mortar']]) assert.ok(!s.command(0, 'strike', a));

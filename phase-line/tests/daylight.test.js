@@ -22,6 +22,16 @@ test('night shortens sight, less for thermal sights and a full moon, and a shot 
   const out = [new Uint8Array(6400), new Uint8Array(6400)]; s.fog(1, out[0]); day.fog(1, out[1]); const lit = a => a.reduce((n, v) => n + (v > 100), 0), r = lit(out[0]) / lit(out[1]); assert.ok(r < .9, 'share of the map still seen ' + r);
   for (const k in UNITS) assert.ok(loss(k) > 0 && loss(k) < .5, k);
 });
+test('a flare lights a circle: whoever is in it is seen as by day, by both sides, until it burns out', () => {
+  const s = battle(night); s.units = []; s.index(); s.step(); const at = { x: -14, z: 160 }, far = { x: -14, z: 285 }, a = s.spawn('rifle', 1, at.x, at.z), w = s.spawn('rifle', 0, far.x, far.z), V = UNITS[w.type].vision; for (const u of [a, w]) { u.fired = -99; u.moving = true; }
+  const dim = s.sight(w, a); assert.ok(dim < V * .8); assert.ok(s.strike(0, 'flare', at.x, at.z)); const before = s.fog(0, new Uint8Array(6400)).reduce((n, v) => n + (v > 100), 0); for (let i = 0; i < 45; i++) { s.step(); s.events.length = 0; } assert.equal(s.flares.length, 1);
+  a.x = at.x; a.z = at.z; a.fired = -99; assert.equal(Math.round(s.sight(w, a)), V); assert.equal(Math.round(s.sight(a, { x: at.x + 8, z: at.z, fired: -99 })), V); assert.ok(Math.abs(s.sight(w, { x: at.x + 90, z: at.z, fired: -99 }) - dim) < 1, 'dark outside the circle');
+  w.x = far.x; w.z = far.z; assert.ok(s.fog(0, new Uint8Array(6400)).reduce((n, v) => n + (v > 100), 0) > before, 'the lit ground shows on the map'); for (let i = 0; i < 400; i++) s.step(); assert.equal(s.flares.length, 0);
+});
+test('a battle saved with a flare in the air resumes exactly, and an older save without flares still loads', () => { const a = run(battle(night), 300); a.teams[0].points = 999; a.teams[0].strikeCd = {}; assert.ok(a.strike(0, 'flare', 0, 60)); run(a, 60); assert.ok(a.flares.length); const J = () => JSON.parse(JSON.stringify(a)), b = new Sim({ saved: J() }), old = J(); delete old.flares; assert.deepEqual(new Sim({ saved: old }).flares, []); run(a, 500); run(b, 500); assert.equal(JSON.stringify(a), JSON.stringify(b)); });
+test('flares are for the dark only, and the enemy uses them too', () => {
+  for (const c of [null, { ...night, h: 12 }]) assert.equal(battle(c).strike(0, 'flare', 0, 0), false); let n = 0; for (const seed of [1, 2, 3]) { const s = battle(night, seed); for (let i = 0; i < 2400 && s.winner == null; i++) { think(s, 0); think(s, 1); s.step(); n += s.events.filter(e => e.t === 'flare').length; s.events.length = 0; } } assert.ok(n > 0, 'flares fired ' + n);
+});
 test('daylight changes nothing: a midday battle matches one without a clock', () => { const a = run(battle(), 900), b = run(battle({ h: 7, moon: 0, day: 0 }), 900), k = s => JSON.stringify(s.units.map(u => [u.id, u.x, u.z, u.hp])); assert.equal(k(a), k(b)); });
 test('a night battle saved and resumed goes on exactly as it would have', () => { const a = run(battle({ h: 18.5, moon: .5, day: 4 }), 700), b = new Sim({ saved: JSON.parse(JSON.stringify(a.toJSON ? a.toJSON() : a)) }); assert.equal(face(a.hour), face(b.hour)); run(a, 400); run(b, 400); assert.equal(JSON.stringify(a), JSON.stringify(b)); });
 test('you choose the hour of your attack, and the enemy announces theirs', () => {

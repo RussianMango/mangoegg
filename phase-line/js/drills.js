@@ -38,7 +38,7 @@ export function regroup(sim, u, DT) { const F = RULES.rally; if (u.broken) { if 
 
 // ---- shelling
 // Where shells are landing now or will within a second: the whistle is the warning. `left` is how many seconds it goes on.
-function beaten(sim) { const out = []; for (const q of sim.strikes) { const S = GUNS[q.k]; if (S.screen || q.left === S.shells && q.at - sim.tick > N().whistle) continue; const done = (S.shells - q.left) / S.shells;
+function beaten(sim) { const out = []; for (const q of sim.strikes) { const S = GUNS[q.k]; if (S.screen || S.burn || q.left === S.shells && q.at - sim.tick > N().whistle) continue; const done = (S.shells - q.left) / S.shells;
     out.push({ x: q.x, z: q.z + (q.team ? 1 : -1) * (S.march || 0) * Math.min(1, done + .1), w: (S.scatter || S.wide) + S.radius * .9, d: (S.scatter || S.deep + 12) + S.radius * .9, left: q.left * S.over / S.shells + .6 }); } return out; }
 const inside = (b, x, z) => ((x - b.x) / b.w) ** 2 + ((z - b.z) / b.d) ** 2 < 1;
 export function takeCover(sim) {

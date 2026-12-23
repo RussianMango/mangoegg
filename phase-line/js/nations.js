@@ -70,12 +70,12 @@ export const NATIONS = {
 };
 // What each army fires when artillery is called.
 export const BATTERY = {
-  usa:     { mortar: 'M120 mortars', barrage: 'M109A7 Paladin', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'M270 MLRS', smoke: 'M777 smoke shells' },
-  canada:  { mortar: '81 mm mortars', barrage: 'M777 howitzers', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'Allied HIMARS', smoke: 'M777 smoke shells' },
-  nato:    { mortar: '120 mm mortars', barrage: 'PzH 2000', guided: 'SMArt 155', rolling: 'CAESAR battery', rockets: 'MARS II', smoke: '155 mm smoke shells' },
-  poland:  { mortar: 'M120 Rak', barrage: 'AHS Krab', guided: 'APR 155', rolling: 'AHS Krab battery', rockets: 'WR-40 Langusta', smoke: '155 mm smoke shells' },
-  ukraine: { mortar: '120 mm mortars', barrage: '2S22 Bohdana', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'BM-21 Grad', smoke: '155 mm smoke shells' },
-  russia:  { mortar: '2S12 Sani', barrage: '2S19 Msta-S', guided: 'Krasnopol', rolling: '2S19 Msta-S battery', rockets: 'BM-21 Grad', smoke: '152 mm smoke shells' },
+  usa:     { mortar: 'M120 mortars', barrage: 'M109A7 Paladin', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'M270 MLRS', smoke: 'M777 smoke shells', flare: 'M930 flare bombs' },
+  canada:  { mortar: '81 mm mortars', barrage: 'M777 howitzers', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'Allied HIMARS', smoke: 'M777 smoke shells', flare: '81 mm flare bombs' },
+  nato:    { mortar: '120 mm mortars', barrage: 'PzH 2000', guided: 'SMArt 155', rolling: 'CAESAR battery', rockets: 'MARS II', smoke: '155 mm smoke shells', flare: '120 mm flare bombs' },
+  poland:  { mortar: 'M120 Rak', barrage: 'AHS Krab', guided: 'APR 155', rolling: 'AHS Krab battery', rockets: 'WR-40 Langusta', smoke: '155 mm smoke shells', flare: '120 mm flare bombs' },
+  ukraine: { mortar: '120 mm mortars', barrage: '2S22 Bohdana', guided: 'M982 Excalibur', rolling: 'M777 battery', rockets: 'BM-21 Grad', smoke: '155 mm smoke shells', flare: '120 mm flare bombs' },
+  russia:  { mortar: '2S12 Sani', barrage: '2S19 Msta-S', guided: 'Krasnopol', rolling: '2S19 Msta-S battery', rockets: 'BM-21 Grad', smoke: '152 mm smoke shells', flare: '120 mm flare bombs' },
 };
 export const NATION_IDS = ['usa', 'nato', 'ukraine', 'canada', 'poland', 'russia'];
 export const striker = nation => ({ ukraine: 'fpv', russia: 'loiter', poland: 'warmate' })[nation] || 'switchblade'; // the attack drone each army throws
