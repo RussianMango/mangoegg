@@ -18,6 +18,12 @@ export const BRIEF = {
   zavodsk: ['voss', 'Furnaces, pipes, dark halls. It will be close work the whole way through.'],
   karsa: ['dal', 'Sarn was born in Karsa. He walled it himself. Expect him to have thought of everything.'],
   selin: ['dal', 'The harbour lock at Selin holds back the whole upper river. Take it whole if you can.'],
+  poplar: ['voss', 'Tree lines every hundred metres. Go from one to the next and never stop in the wheat.'],
+  sunfields: ['lesh', 'My father grew sunflowers there. In August you could lose a tractor in them.'],
+  ashwood: ['voss', 'I spent a winter in that wood. Watch the trench corners, and keep your grenades dry.'],
+  longtrench: ['dal', 'Two armies stopped here and dug. Guns first, then smoke, then go all at once.'],
+  cinder: ['dal', 'From the slag heaps you can see both banks of the stream. So can they.'],
+  whitefield: ['voss', 'Snow, wind and nowhere to hide but the tree lines. After this there is only the city.'],
   varosk: ['dal', 'This is the last one. Every road in the valley ends at that square.'],
 };
 const S = {

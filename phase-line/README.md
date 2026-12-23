@@ -13,7 +13,9 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 
 - **Campaign**: capture towns one by one, with a story, a few choices and two ways to win. Survivors carry over, and progress is kept in the browser.
 - **Damage stays**: ruins, craters, felled trees, wrecks and trenches are still there when you come back, until you pay to rebuild the place.
-- **Towns**: spend supplies on defences, garrisons, markets, barracks, hospitals and workshops. Work takes weeks; End week passes one.
+- **Towns**: spend supplies on 21 kinds of building, each with two or three levels. Work takes weeks; End week passes one. Every kind of place also has one special building of its own, such as docks, an air wing or a headquarters.
+- **Neighbours help**: depots, gun batteries, drone workshops, air defence and listening posts help in battles in their own town and the places next door.
+- **Open country**: six battlefields lie between the towns, with fields, woods and long trench lines. Some are already full of craters.
 - **Defending**: the enemy waits while you build and place your squads, until you press Start the battle.
 - **Squad drills**: on both sides, men get down or run clear when shells fall, shoot at incoming attack drones or duck under trees, and throw grenades at enemies in cover.
 - **Storm** (N): infantry run at a trench or house without stopping, clear it and hold it. Pin the defenders with fire first. Vehicles hang back and shoot.
@@ -27,7 +29,7 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 | `js/data.js` | Every role, weapon and balance number |
 | `js/nations.js` | The six armies and their real equipment |
 | `js/net.js` | Online co-op: the host runs the battle, friends send orders |
-| `js/places.js` | The 13 battlefields and how they connect |
+| `js/places.js` | The 19 battlefields and how they connect |
 | `js/campaign.js`, `js/theatre.js` | The campaign rules, and the campaign map screen |
 | `js/towns.js`, `js/forts.js` | What towns can build, and how defences are laid out |
 | `js/story.js`, `js/portraits.js` | The story, its choices, and the faces |

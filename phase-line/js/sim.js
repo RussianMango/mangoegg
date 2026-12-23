@@ -2,7 +2,7 @@
 // the same seed and orders always give the same battle, and state saves to JSON.
 import { UNITS, WEAPONS, WORKS, GUNS, RULES, DIFFICULTY, unitKey } from './data.js';
 import { mapOf, BASES, HALF, CELL, N, clamp, lerp, rng } from './map.js';
-import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound } from './scars.js'; import { fortify, unfit } from './forts.js'; import { takeCover, flak, clearOn, takeOver } from './drills.js';
+import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound, scarred } from './scars.js'; import { fortify, unfit } from './forts.js'; import { takeCover, flak, clearOn, takeOver } from './drills.js';
 
 export const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -14,9 +14,9 @@ export const LAND_N = 40, LAND_CELL = 16; // who holds each patch of ground: 1 i
 export class Sim {
   constructor({ seed = 7, difficulty = 'normal', map, saved, players = [], nations = ['nato', 'russia'], setup = null } = {}) {
     map ??= mapOf(saved?.place); this.map = map; this.events = [];
-    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.prep ??= null; this.began ??= 0; this.grind ??= 0; this.scars = unpack(map, s.scars); map.harm(this.scars); this.rand = rng(rand); for (const P of [...this.teams, ...this.players]) if (typeof P.strikeCd !== 'object') P.strikeCd = {}; for (const k of this.strikes) { k.k ??= 'barrage'; k.fall ??= []; } } /* older saves had one kind of artillery */
+    if (saved) { const { rand, ...s } = saved; Object.assign(this, structuredClone(s)); this.players ??= []; this.full ??= [RULES.tickets, RULES.tickets]; this.wrecks ??= []; this.works ??= []; this.prep ??= null; this.guns ??= [1, 1]; this.began ??= 0; this.grind ??= 0; this.scars = unpack(map, s.scars); map.harm(this.scars); this.rand = rng(rand); for (const P of [...this.teams, ...this.players]) if (typeof P.strikeCd !== 'object') P.strikeCd = {}; for (const k of this.strikes) { k.k ??= 'barrage'; k.fall ??= []; } } /* older saves had one kind of artillery */
     else {
-      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], strikes: [], wrecks: [], works: [], prep: Q.prep ?? null, began: 0, grind: Q.grind || 0, push: Q.push || 0, scars: unpack(map, Q.scars), winner: null, players: players.map(p => ({ ...p, points: setup?.points?.[0] ?? RULES.startPoints, strikeCd: {}, ack: 0 })) });
+      const Q = setup || {}; Object.assign(this, { place: map.id, full: Q.tickets || [RULES.tickets, RULES.tickets], attacker: Q.attacker ?? null, aid: Q.aid || [1, 1], guns: Q.guns || [1, 1], tick: 0, nextId: 1, difficulty, nations: [...nations], units: [], shots: [], smokes: [], strikes: [], wrecks: [], works: [], prep: Q.prep ?? null, began: 0, grind: Q.grind || 0, push: Q.push || 0, scars: unpack(map, Q.scars || scarred(map)), winner: null, players: players.map(p => ({ ...p, points: setup?.points?.[0] ?? RULES.startPoints, strikeCd: {}, ack: 0 })) });
       this.rand = rng(seed); map.harm(this.scars); map.works([]);
       this.land = Array.from({ length: LAND_N ** 2 }, (_, k) => (k / LAND_N | 0) * LAND_CELL - HALF + 8 > map.front((k % LAND_N) * LAND_CELL - HALF + 8) + (Q.push || 0) ? 1 : -1);
       this.objectives = map.objectives.map(o => { const back = Q.attacker != null && Math.abs(o.z - map.front(o.x)) > 55 ? (o.z > 0 ? 0 : 1) : Q.attacker === 1 ? 0 : -1; return { ...o, owner: back, prog: back < 0 ? 0 : back ? -100 : 100 }; });
@@ -24,7 +24,7 @@ export class Sim {
       this.inherit(Q); // Each side's opening force: the standard one, or whatever a campaign brings. [role, player, experience]
       const n = players.length, std = n > 1 ? players.flatMap((_, p) => [...RULES.coop.start, 'truck'].map(k => [k, p])) : RULES.start.map(k => [k, 0]);
       for (const t of [0, 1]) { const list = Q.forces?.[t]?.map(([k, vet, loan], i) => [k, n > 1 && !t ? i % n : 0, vet, loan]) || std, keep = Q.attacker === 1 - t ? this.objectives.filter(o => o.owner !== 1 - t).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)) : []; let g = 0;
-        list.forEach(([k, p, vet, loan], i) => { const s = t ? -1 : 1, dug = keep.length && ['rifle', 'at', 'aa'].includes(k) && g < keep.length * 2 ? keep[g++ % keep.length] : null, u = this.spawn(k, t, dug ? dug.x + (g % 2 ? 7 : -7) : BASES[t].x + (i % 6 - Math.min(5, list.length - 1) / 2) * 13 * s, dug ? dug.z + 6 * s : BASES[t].z - (14 - (i / 6 | 0) * 14) * s, t ? 0 : p); if (vet) u.vet = vet; if (loan) u.loan = 1; }); }
+        const wide = list.length > 18 ? 8 : 6; list.forEach(([k, p, vet, loan], i) => { const s = t ? -1 : 1, dug = keep.length && ['rifle', 'at', 'aa'].includes(k) && g < keep.length * 2 ? keep[g++ % keep.length] : null, u = this.spawn(k, t, dug ? dug.x + (g % 2 ? 7 : -7) : BASES[t].x + (i % wide - Math.min(wide - 1, list.length - 1) / 2) * 13 * s, dug ? dug.z + 6 * s : BASES[t].z - (14 - (i / wide | 0) * 14) * s, t ? 0 : p); if (vet) u.vet = vet; if (loan) u.loan = 1; }); }
     }
     this.index(); map.works(this.works); map.holder = this;
   }
@@ -102,9 +102,11 @@ export class Sim {
   buy(team, type, owner) { const T = this.teams[team], P = this.purse(team, owner), key = unitKey(UNITS[type]?.role || type, this.nationOf(team, owner ?? 0)), d = UNITS[key]; if (!d || P.points < d.cost || this.count(team, owner) >= this.cap(owner)) return false;
     P.points -= d.cost; T.queue.push({ type: key, owner: owner ?? 0, at: this.tick + RULES.arrive / DT }); return true; }
   // Artillery. `ready` says whether a kind can be paid for and has reloaded.
-  ready(P, k) { return this.prep == null && Object.hasOwn(GUNS, k) && P.points >= GUNS[k].cost && !(P.strikeCd[k] > 0); }
+  // Batteries and lookouts in nearby towns make the player's guns cheaper and quicker: `guns` is [cost, wait].
+  fee(k, t = 0) { return t ? GUNS[k].cost : Math.round(GUNS[k].cost * this.guns[0] / 5) * 5; }
+  ready(P, k) { return this.prep == null && Object.hasOwn(GUNS, k) && P.points >= this.fee(k, P === this.teams[1] ? 1 : 0) && !(P.strikeCd[k] > 0); }
   strike(team, k, x, z, owner) { const P = this.purse(team, owner); if (!this.ready(P, k)) return false; const S = GUNS[k];
-    P.points -= S.cost; P.strikeCd[k] = S.cooldown; this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [] }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
+    P.points -= this.fee(k, team); P.strikeCd[k] = S.cooldown * (team ? 1 : this.guns[1]); this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [] }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
   // Shells are aimed one at a time and seen falling for a moment before they land.
   shell(q) { const S = GUNS[q.k], done = (S.shells - q.left) / Math.max(1, S.shells - 1), side = q.team ? 1 : -1; let x, z; if (S.scatter) { const a = this.rand() * 6.283, r = S.scatter * Math.sqrt(this.rand()); x = q.x + Math.cos(a) * r; z = q.z + Math.sin(a) * r; } else { x = q.x + (S.screen ? (done * 2 - 1) * S.wide : (this.rand() * 2 - 1) * S.wide); z = q.z + (this.rand() * 2 - 1) * S.deep + side * (S.march || 0) * done; }
     q.left--; q.at += S.over / S.shells / DT; q.fall.push([x, z, this.tick + 6]); this.emit('fall', { x, z, k: q.k, team: q.team }); }

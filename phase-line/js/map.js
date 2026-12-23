@@ -62,7 +62,7 @@ export function createMap(id = 'stonebridge') {
     const du = (.5 - Math.abs(u - i)) * FIELD.w, dv = (.5 - Math.abs(v - j)) * FIELD.d, eu = u > i ? i : i - 1, ev = v > j ? j : j - 1;
     const h = (a, b, k) => Math.min(hash(a + 50 * k + S, b), hash(-a - 1 + 50 * k + S, -b)); // same tree lines on both halves
     const belt = du < dv ? (du < 6.5 && dv > 13 && h(eu, j, 1) < .3 * L.belts) : (dv < 6.5 && du > 13 && h(ev, i, 7) < .36 * L.belts);
-    return { i, j, edge: Math.min(du, dv), belt, crop: hash(i * 7 + 3 + S, j * 13 + 5), across: (hash(i + S, j) > .5 ? u * FIELD.w : v * FIELD.d) };
+    return { i, j, edge: Math.min(du, dv), belt, crop: L.crops ? (L.crops[Math.floor(hash(i * 7 + 3 + S, j * 13 + 5) * L.crops.length)] + .5) / 6 : hash(i * 7 + 3 + S, j * 13 + 5), across: (hash(i + S, j) > .5 ? u * FIELD.w : v * FIELD.d) };
   }
   const height = new Float32Array(WN * WN);
   for (let j = 0; j < WN; j++) for (let i = 0; i < WN; i++) height[j * WN + i] = rawHeight(i * CELL - WH, j * CELL - WH);
