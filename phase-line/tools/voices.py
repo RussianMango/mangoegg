@@ -1,12 +1,13 @@
 """Records the soldiers' voices, one sound file per nation. Speech comes from Piper voices whose recordings are in the public domain (CC0):
-"denis" and "dmitri" for Russian, "mykyta" and "tetiana" for Ukrainian, "joe", "bryce", "norman" and "kristin" for English, "mc_speech" and "gosia" for Polish, and "pierre" for French, which is
+"denis" and "dmitri" for Russian, "mykyta" and "tetiana" for Ukrainian, "joe", "bryce", "norman" and "kristin" for English, "mc_speech" and "gosia" for Polish, "john" too for the Americans,
+"thorsten" for German (angry when he shouts), and "pierre" for French, which is
 the exception: UPMC Pierre, recorded by Pierre Chauvin, is CC BY-SA 4.0, so the French recordings carry that licence too. They are reshaped into six people and, for shouts, pushed higher,
 brighter and rougher. Every line is spoken several times; a speech recogniser listens to each take and the clearest one is kept.
 
   pip install sherpa-onnx==1.12.40 onnxruntime numpy scipy pyworld-prebuilt      (and ffmpeg)
   models from github.com/k2-fsa/sherpa-onnx/releases, unpacked into MODELS:
     denis, dmitri: tts-models/vits-piper-ru_RU-{denis,dmitri}-medium      asr: asr-models/sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19
-    ca/en_US-{joe,bryce,norman,kristin}-medium, ca/fr_FR-upmc-medium: tts-models/vits-piper- and the same name
+    de/de_DE-thorsten_emotional-medium, ca/en_US-{joe,bryce,norman,john,kristin}-medium, ca/fr_FR-upmc-medium: tts-models/vits-piper- and the same name
     pl/pl_PL-{mc_speech,gosia}-medium: tts-models/vits-piper- and the same name
     uk-ukrainian_tts-medium: tts-models/vits-piper-uk_UA-ukrainian_tts-medium      asr-uk: asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
   python voices.py ukraine MODELS WORK part 4      for part 0 to 3, then      python voices.py ukraine MODELS WORK join OUT
@@ -17,9 +18,12 @@ import sys, os, re, json, unicodedata, glob, difflib, subprocess, numpy as np, s
 MEN = {'russia': [('denis', 1.0, 1.0), ('dmitri', 1.0, 1.04), ('denis', .93, .86), ('dmitri', 1.07, 1.12), ('dmitri', .94, .9), ('denis', 1.06, 1.1)],
        'ukraine': [('mykyta', 1.0, 1.0), ('mykyta', .93, .86), ('mykyta', 1.07, 1.14), ('mykyta', .97, 1.07), ('mykyta', 1.04, .92), ('tetiana', 1.0, 1.52)],
        'canada': [('joe', 1.0, 1.0), ('pierre', 1.0, 1.03), ('pierre', .93, .88), ('bryce', 1.0, 1.05), ('norman', .97, .9), ('kristin', 1.0, 1.5)],
-       'poland': [('mc_speech', 1.03, .94), ('mc_speech', 1.0, 1.0), ('mc_speech', .92, .86), ('mc_speech', 1.05, 1.13), ('mc_speech', .97, 1.07), ('gosia', 1.0, 1.5)]}
-PACE = {'gosia': 1.38, 'mc_speech': 1.12, 'bryce': 1.32, 'norman': 1.15, 'kristin': 1.12}  # slow talkers, hurried along
-PIPER = {'denis': 'denis/ru_RU-denis-medium', 'dmitri': 'dmitri/ru_RU-dmitri-medium', 'pierre': 'ca/fr_FR-upmc-medium/fr_FR-upmc-medium', **{v: f'ca/en_US-{v}-medium/en_US-{v}-medium' for v in ('joe', 'bryce', 'norman', 'kristin')}, **{v: f'pl/pl_PL-{v}-medium/pl_PL-{v}-medium' for v in ('mc_speech', 'gosia')}}
+       'poland': [('mc_speech', 1.03, .94), ('mc_speech', 1.0, 1.0), ('mc_speech', .92, .86), ('mc_speech', 1.05, 1.13), ('mc_speech', .97, 1.07), ('gosia', 1.0, 1.5)],
+       'usa': [('joe', 1.0, .98), ('bryce', .97, .94), ('norman', 1.03, 1.04), ('john', 1.0, 1.0), ('joe', .92, .85), ('kristin', 1.0, 1.52)],
+       'nato': [('thorsten', 1.0, 1.0), ('thorsten', .92, .86), ('thorsten', 1.06, 1.13), ('john', 1.0, 1.0), ('thorsten', .96, 1.06), ('kristin', 1.0, 1.48)]}
+SECOND = {('canada', 'pierre'), ('nato', 'john'), ('nato', 'kristin')}  # speakers of an army's second language
+PACE = {'joe': 1.12, 'thorsten': 1.3, 'john': 1.36, 'gosia': 1.38, 'mc_speech': 1.12, 'bryce': 1.5, 'norman': 1.28, 'kristin': 1.3}  # slow talkers, hurried along
+PIPER = {'denis': 'denis/ru_RU-denis-medium', 'dmitri': 'dmitri/ru_RU-dmitri-medium', 'pierre': 'ca/fr_FR-upmc-medium/fr_FR-upmc-medium', 'thorsten': 'de/de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium', **{v: f'ca/en_US-{v}-medium/en_US-{v}-medium' for v in ('joe', 'bryce', 'norman', 'john', 'kristin')}, **{v: f'pl/pl_PL-{v}-medium/pl_PL-{v}-medium' for v in ('mc_speech', 'gosia')}}
 # key: how hard it is shouted (0 to 1), how many men record each line, the lines and what they mean
 RUSSIAN = {
  'contact': (.8, 2, [('Контакт! Контакт!', 'Contact!'), ('Противник впереди!', 'Enemy ahead!'), ('Вижу противника!', 'I see the enemy!'), ('Вон они, в посадке!', 'There they are, in the tree line!'), ('Огонь! Открыть огонь!', 'Open fire!')]),
@@ -107,13 +111,56 @@ POLISH = {
  'chat': [('Jest jeszcze kawa?', 'Any coffee left?'), ('Tylko zimna.', 'Only cold.'), ('Widzisz coś?', 'See anything?'), ('Na razie nic.', 'Nothing yet.'), ('Jak twoja ręka?', 'How is your arm?'), ('W porządku, przeżyję.', 'Fine, I will live.'), ('Kto wygrał mecz?', 'Who won the match?'), ('Nie pytaj. Znowu przegraliśmy.', 'Do not ask. We lost again.'), ('Udało ci się przespać?', 'Did you manage to sleep?'), ('Może godzinę.', 'An hour, maybe.'), ('Słyszysz? To chyba dron.', 'Hear that? A drone, I think.'), ('Nie, to tylko wiatr.', 'No, just the wind.'), ('Masz wieści z domu?', 'Any news from home?'), ('Córka poszła do szkoły.', 'My daughter started school.'), ('Zimno dzisiaj.', 'Cold today.'), ('Zimą będzie gorzej.', 'Winter will be worse.'), ('Co dzisiaj na obiad?', 'What is for dinner today?'), ('Znowu konserwa.', 'Tinned meat again.'), ('Babcia przysłała pierogi.', 'Grandma sent pierogi.'), ('No to dawaj, nie gadaj!', 'Then hand them over, stop talking!')],
  'radio': [('Orzeł, tu Wisła, odbiór.', 'Eagle, this is Vistula, over.'), ('Wisła, tu Orzeł, słyszę cię dobrze.', 'Vistula, this is Eagle, I hear you well.'), ('Przyjąłem, ruszamy.', 'Understood, moving.'), ('Widzę ruch na północy.', 'I see movement to the north.'), ('Podaj swoją sytuację.', 'Report your situation.'), ('Wszystko spokojnie, bez odbioru.', 'All quiet, out.'), ('Idziemy dalej do przodu.', 'We are moving on.')],
 }
-SCRIPT = {'russia': RUSSIAN, **{n: {k: (*RUSSIAN[k][:2], L) for k, L in S.items()} for n, S in {'ukraine': UKRAINIAN, 'canada': CANADIAN, 'poland': POLISH}.items()}}
+AMERICAN = {
+ 'contact': [("Contact! Twelve o'clock!", ''), ('Enemy infantry, straight ahead!', ''), ('I see them, right there!', ''), ("They're in the tree line!", ''), ('Light them up! Open fire!', '')],
+ 'fight': [('Cover me! I got to reload!', ''), ("I'm almost out! Throw me a mag!", ''), ('Hold this position!', ''), ('Keep your head down!', ''), ('Keep those guns talking!', ''), ("They're flanking us on the left!", ''), ('Watch that right flank!', ''), ('Fire in the hole! Grenade!', ''), ('Get that machine gun up here!', ''), ('Covering fire! Move, move!', '')],
+ 'incoming': [('Incoming! Get down, get down!', ''), ('Artillery! Find some cover!', ''), ('Take cover! Take cover now!', ''), ('Stay down! Do not move!', '')],
+ 'drone': [('Drone! Everybody get down!', ''), ("Heads up! There's a drone up there!", ''), ('Shoot that thing down!', ''), ("It's diving on us! Run!", '')],
+ 'armour': [('Tank! We got a tank!', ''), ('Get the Carl Gustaf up here!', ''), ('Hit it again! Hit it again!', '')],
+ 'hurt': [('Medic! I need a medic!', ''), ('I got hit! I need help!', ''), ('We got a man down!', ''), ('Get him behind cover!', ''), ('Come on, stay with me, man!', '')],
+ 'back': [('Fall back! Everybody, fall back!', ''), ('We got to move! Get out of here!', ''), ("There's too many of them!", '')],
+ 'pinned': [("We're pinned down over here!", ''), ("I can't move from here!", ''), ('Pop smoke! Get some smoke out!', '')],
+ 'charge': [("Let's go! Move, move, move!", ''), ('Follow me! Go, go!', ''), ('Push forward! Keep pushing!', ''), ('Get in there! Clear it out!', '')],
+ 'won': [('Area secure! We got it!', ''), ('Set up a perimeter right here!', ''), ('Outstanding work, guys!', '')],
+ 'kill': [("Nice shooting! That's a hit!", ''), ('That thing is burning!', ''), ('Target down!', '')],
+ 'ride': [("Load up! Let's roll!", ''), ('Everybody get on board!', '')],
+ 'out': [('Everybody out! Go, go!', ''), ('Get out and spread out!', '')],
+ 'go': [('Roger, moving out.', ''), ('Copy that, on the way.', ''), ("Alright, let's move.", ''), ('Stay low, follow me.', ''), ("Yes sir, we're on it.", '')],
+ 'dig': [('Get that hole deeper.', ''), ('Keep digging, almost there.', '')],
+ 'supply': [("Ammo's here, come and get it!", ''), ('Top off your magazines.', '')],
+ 'mutter': [('Nothing moving out there.', ''), ('Stay sharp, everybody.', ''), ("It's way too quiet.", ''), ('Check your gear.', '')],
+ 'chat': [('You got any coffee?', ''), ('Just the instant stuff.', ''), ('See anything out there?', ''), ('Nothing at all.', ''), ("How's your shoulder?", ''), ('It hurts, but it works.', ''), ('Did you catch the game?', ''), ('Yeah, we blew it in the fourth quarter.', ''), ('When did you last sleep?', ''), ('What day is it?', ''), ('Is that a drone?', ''), ("No, that's just a generator.", ''), ('Did you hear from your family?', ''), ('My son made the baseball team.', ''), ("Man, it's freezing out here.", ''), ('Should have joined the Navy.', ''), ('What did you get for chow?', ''), ("Chili mac, and I'm not trading.", ''), ('What are you doing when we get home?', ''), ('Sleeping for a week.', '')],
+ 'radio': [('Warrior six, this is Viper two, over.', ''), ('Viper two, this is Warrior six, go ahead.', ''), ('Roger, we are moving now.', ''), ('We have movement north of our position.', ''), ('Give me a status report.', ''), ('All clear here, out.', ''), ('Continuing the advance.', '')],
+}
+# A German-led battlegroup with two English speakers, who say the second.
+GERMAN = {
+ 'contact': [('Kontakt! Kontakt vorne!', 'Contact front!'), ('Feind voraus!', 'Enemy ahead!'), ('Ich sehe sie, zwei Uhr!', "I see them, two o'clock!"), ('Da drüben, am Waldrand!', 'Over there, by the tree line!'), ('Feuer! Feuer frei!', 'Open fire! Fire at will!')],
+ 'fight': [('Gib mir Deckung, ich lade nach!', "Cover me, I'm reloading!"), ('Munition! Ich brauche Munition!', 'Ammo! I need ammo!'), ('Stellung halten!', 'Hold the position!'), ('Köpfe runter! Unten bleiben!', 'Keep your heads down!'), ('Kurze Feuerstöße!', 'Short bursts! Short bursts!'), ('Links! Sie kommen von links!', "Left! They're coming from the left!"), ('Rechte Seite sichern!', 'Cover the right side!'), ('Achtung, Handgranate!', 'Watch out, grenade!'), ('Maschinengewehr, Feuer frei!', 'Machine gun, open fire!'), ('Ich gebe dir Deckung! Lauf!', "I've got you covered! Run!")],
+ 'incoming': [('Runter! Alle auf den Boden!', 'Get down! Everybody on the ground!'), ('Artillerie! Volle Deckung!', 'Artillery! Take cover!'), ('Beschuss! Alle in Deckung!', 'Incoming! Everybody take cover!'), ('Liegen bleiben! Nicht aufstehen!', "Stay down! Don't get up!")],
+ 'drone': [('Achtung, Drohne!', 'Watch out, a drone!'), ('Eine Drohne! Direkt über uns!', "There's a drone right above us!"), ('Holt sie runter! Feuer!', 'Shoot it down! Shoot it!'), ('Die kommt genau auf uns zu!', "It's coming right at us!")],
+ 'armour': [('Panzer! Panzer voraus!', "Tank! There's a tank ahead!"), ('Panzerfaust nach vorne!', 'Get the rocket launcher up here!'), ('Zielt auf die Ketten!', 'Aim for the tracks!')],
+ 'hurt': [('Ich bin getroffen! Sani!', "I'm hit! I need a medic!"), ('Hilfe! Mein Bein!', 'Help me! My leg!'), ('Wir haben einen Verwundeten!', 'We have a man wounded!'), ('Zieht ihn hier rüber!', 'Pull him over here!'), ('Halt durch, Lukas!', 'Hang on, Lucas!')],
+ 'back': [('Zurück! Alle zurück!', 'Get back! Everybody get back!'), ('Ausweichen! Sofort ausweichen!', 'Fall back! Everybody, fall back!'), ('Das sind zu viele!', 'There are too many of them!')],
+ 'pinned': [('Ich kriege den Kopf nicht hoch!', "I can't get my head up!"), ('Wir liegen hier fest!', "We're pinned down!"), ('Nebel! Wir brauchen Nebel!', 'Smoke! We need smoke!')],
+ 'charge': [('Vorwärts! Vorwärts!', 'Forward! Go forward!'), ('Los! Mir nach!', 'Come on! Follow me!'), ('Los, los, los!', 'Go, go, go!'), ('Wir gehen rein! Schneller!', "We're going in! Faster!")],
+ 'won': [('Stellung genommen!', 'Position taken!'), ('Hier eingraben, Leute!', "Let's dig in right here!"), ('Gute Arbeit, Leute!', 'Good work, everyone!')],
+ 'kill': [('Treffer! Guter Schuss!', 'Good hit! Great shot!'), ('Der brennt! Der brennt!', "It's burning! It's burning!"), ('Einer weniger!', "That's one less!")],
+ 'ride': [('Aufsitzen! Es geht los!', "Mount up! Let's go!"), ('Alle rein! Schnell!', 'Everybody in! Quick!')],
+ 'out': [('Absitzen! Alle absitzen!', 'Get off! Everybody off!'), ('Alle raus! Beeilung!', 'Everybody out! Hurry!')],
+ 'go': [('Wir rücken vor.', "We're moving up."), ('Verstanden, sind unterwegs.', 'Understood, on our way.'), ("Auf geht's, Leute.", "Let's go, everyone."), ('Leise, mir nach.', 'Quietly, follow me.'), ('Jawohl, wird gemacht.', "Yes, we're on it.")],
+ 'dig': [('Wir müssen tiefer graben.', 'Dig a bit deeper.'), ('Weiter, weiter, nicht aufhören.', "Keep going, don't stop.")],
+ 'supply': [('Die Munition ist da!', 'The ammunition is here!'), ('Magazine auffüllen.', 'Fill your magazines.')],
+ 'mutter': [('Bis jetzt ist alles ruhig.', 'All quiet so far.'), ('Haltet die Augen offen.', 'Keep your eyes open.'), ('Diese Stille gefällt mir nicht.', "I don't like this silence."), ('Überprüf deine Waffe.', 'Check your weapon.')],
+ 'chat': [('Gibt es noch Kaffee?', 'Is there any coffee left?'), ('Nur noch kalten.', 'Only cold coffee.'), ('Siehst du irgendwas?', 'Do you see anything?'), ('Bisher gar nichts.', 'Nothing so far.'), ('Was macht dein Arm?', "How's your arm?"), ('Geht schon, ich überlebe es.', "It's fine, I'll live."), ('Wer hat gestern gewonnen?', 'Who won the match last night?'), ('Frag lieber nicht.', 'Better not ask.'), ('Hast du geschlafen?', 'Did you get any sleep?'), ('Vielleicht eine Stunde.', 'Maybe an hour.'), ('Hörst du das? Eine Drohne?', 'Do you hear that? Is it a drone?'), ('Nein, das ist nur der Wind.', "No, it's just the wind."), ('Gibt es Neues von zu Hause?', 'Any news from home?'), ('Meine Tochter kann jetzt laufen.', 'My daughter just started walking.'), ('Ganz schön kalt heute.', "It's pretty cold today."), ('Warte mal auf den Winter.', 'Just wait for the winter.'), ('Was gibt es heute zu essen?', "What's for dinner today?"), ('Schon wieder Linsensuppe.', 'Lentil soup again.'), ('Wann kommt endlich die Post?', 'When does the mail get here?'), ('Wenn die Drohnen weg sind.', 'When the drones are gone.')],
+ 'radio': [('Adler, hier Falke, kommen.', 'Eagle, this is Falcon, over.'), ('Falke, hier Adler, ich höre.', 'Falcon, this is Eagle, I hear you.'), ('Verstanden, wir rücken vor.', "Understood, we're moving up."), ('Ich sehe Bewegung im Norden.', 'I see movement to the north.'), ('Geben Sie mir die Lage.', 'Give me your situation.'), ('Hier ist alles ruhig, Ende.', 'All quiet here, out.'), ('Wir gehen weiter vor.', "We're moving on.")],
+}
+SCRIPT = {'russia': RUSSIAN, **{n: {k: (*RUSSIAN[k][:2], L) for k, L in S.items()} for n, S in {'ukraine': UKRAINIAN, 'canada': CANADIAN, 'poland': POLISH, 'usa': AMERICAN, 'nato': GERMAN}.items()}}
 SHE = {'Я поранений! Медика!': 'Я поранена! Медика!', 'Прийняв, ідемо.': 'Прийняла, ідемо.', 'Плюс, прийняв.': 'Плюс, прийняла.', 'Jestem ranny! Medyk!': 'Jestem ranna! Medyk!', 'Przyjąłem, idziemy.': 'Przyjęłam, idziemy.', 'Zrozumiałem, wykonuję.': 'Zrozumiałam, wykonuję.', 'Przyjąłem, ruszamy.': 'Przyjęłam, ruszamy.'}  # said by a woman
 def cast(who):  # every recording to make: key, line, man, text, force
     out, i = [], 0
     for k, (force, n, L) in SCRIPT[who].items():
         for j, (text, second) in enumerate(L):
-            for q in range(n): man = (i + q * 3 + (q > 1)) % 6; out.append((k, j, man, SHE.get(text, text) if MEN[who][man][0] in ('tetiana', 'gosia') else second if MEN[who][man][0] == 'pierre' else text, force))
+            for q in range(n): man = (i + q * 3 + (q > 1)) % 6; out.append((k, j, man, SHE.get(text, text) if MEN[who][man][0] in ('tetiana', 'gosia') else second if (who, MEN[who][man][0]) in SECOND else text, force))
             i += 1
     return out
 
@@ -146,11 +193,11 @@ def engines(who, models):  # what speaks and what listens: say(voice, text, spee
     if who != 'ukraine':
         T = {}
         for v in {m[0] for m in MEN[who]}: f = f'{models}/{PIPER[v]}'; d = f[:f.rindex('/') + 1]; T[v] = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(vits=so.OfflineTtsVitsModelConfig(model=f + '.onnx', tokens=d + 'tokens.txt', data_dir=d + 'espeak-ng-data', noise_scale=.75, noise_scale_w=.9), num_threads=1)))
-        def say(v, text, speed): a = T[v].generate(text, sid=int(v == 'pierre'), speed=speed); x = np.array(a.samples); return x if a.sample_rate == 22050 else sg.resample_poly(x, 22050, a.sample_rate)
+        def say(v, text, speed, force=0): a = T[v].generate(text, sid={'pierre': 1, 'thorsten': 1 if force else 4}.get(v, 0), speed=speed); x = np.array(a.samples); return x if a.sample_rate == 22050 else sg.resample_poly(x, 22050, a.sample_rate)
         return say, R
     import onnxruntime as ort  # this voice reads letters, not phonemes
     f = models + '/uk-ukrainian_tts-medium/uk_UA-ukrainian_tts-medium.onnx'; M = json.load(open(f + '.json')); ids, sid = M['phoneme_id_map'], M['speaker_id_map']; o = ort.SessionOptions(); o.intra_op_num_threads = 1; N = ort.InferenceSession(f, o)
-    def say(v, text, speed):
+    def say(v, text, speed, force=0):
         p = [1, 0] + [q for c in unicodedata.normalize('NFD', text.lower()) for q in (*ids[c], 0)] + [2]
         return N.run(None, {'input': np.array([p], np.int64), 'input_lengths': np.array([len(p)], np.int64), 'scales': np.array([.7, 1 / (speed * 1.48), .85], np.float32), 'sid': np.array([sid[v]], np.int64)})[0].squeeze()
     return say, R
@@ -165,12 +212,12 @@ def record(who, models, work, part, parts, fs=22050):
         if os.path.exists(name + '.npy'): continue
         voice, tract, pitch = MEN[who][man]; rng = np.random.default_rng(i); best = (-1,)
         for take in range(10):
-            y = reshape(say(voice, text, (.94 + .03 * (take % 5)) * PACE.get(voice, 1)), fs, rng, tract, (112 + 125 * force) * pitch * rng.uniform(.96, 1.05), force, .4 * force); h = heard(y); c = same(text, h)
+            y = reshape(say(voice, text, (.94 + .03 * (take % 5)) * PACE.get(voice, 1), force), fs, rng, tract, (112 + 125 * force) * pitch * rng.uniform(.96, 1.05), force, .4 * force); h = heard(y); c = same(text, h)
             if c > best[0]: best = (c, h, y)
             if c >= .97 and take > 0: break
         np.save(name, best[2].astype(np.float32)); open(name + '.txt', 'w').write(f'{best[0]:.2f}\t{text}\t{best[1]}')
 
-def join(who, work, out, fs=22050, gap=.25, least=.8):  # one sound file, and a list of where every line is in it
+def join(who, work, out, fs=22050, gap=.22, least=.8):  # one sound file, and a list of where every line is in it
     sound, clips, t = [np.zeros(int(gap * fs))], [], gap
     for k, j, man, text, force in cast(who):
         name = f'{work}/{k}-{j}-{man}'

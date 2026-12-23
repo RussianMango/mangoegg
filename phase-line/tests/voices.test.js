@@ -1,15 +1,15 @@
 // The soldiers' voices: the recordings match their list, and nobody talks too much, over each other or from out of sight.
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
 import { Voices, TONE } from '../js/voices.js'; import { Sim } from '../js/sim.js'; import { mapOf } from '../js/map.js'; import { think } from '../js/ai.js';
-const file = f => new URL('../sound/' + f, import.meta.url), ARMIES = ['russia', 'ukraine', 'canada', 'poland'], LISTS = Object.fromEntries(ARMIES.map(n => [n, JSON.parse(fs.readFileSync(file(n + '.json'))).clips])), map = mapOf('stonebridge');
+const file = f => new URL('../sound/' + f, import.meta.url), ARMIES = ['russia', 'ukraine', 'canada', 'poland', 'usa', 'nato'], LISTS = Object.fromEntries(ARMIES.map(n => [n, JSON.parse(fs.readFileSync(file(n + '.json'))).clips])), map = mapOf('stonebridge');
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const crew = (seed = 7) => { const said = [], V = new Voices({ say: (c, x, z, o) => said.push({ t: V.t + (o.delay || 0), of: c.sound.of, k: c.k, j: c.j, man: c.man, len: c.len, x, z }), radio: c => said.push({ t: V.t, k: c.k, j: c.j, len: c.len }), rand: dice(seed) }); for (const n of ARMIES) V.learn(n, LISTS[n], { of: n }); return [V, said]; };
 const field = () => { const s = new Sim({ map, nations: ['russia', 'ukraine'] }); s.units = []; s.index(); return s; };
 test('every kind of line is recorded, by more than one man, and the pieces do not overlap', () => { for (const n of ARMIES) { const clips = LISTS[n];
   for (const k in TONE) { const L = clips.filter(c => c[0] === k); assert.ok(L.length >= 2, k); assert.ok(new Set(L.map(c => c[2])).size > 1, `${n} ${k} by one man only`); } let end = 0; for (const [k, j, , at, len] of clips) { assert.ok(at >= end + .2 && len > .25 && len < 4, `${k} ${j}`); end = at + len; }
   const size = fs.statSync(file(n + '.mp3')).size; assert.ok(size < 1.2e6 && size > end * 3500, 'the sound file is as long as the list says'); } });
-test('orders are answered, incoming fire is shouted about, and the other nations stay silent', () => {
-  const s = field(), [V, said] = crew(), u = s.spawn('russia.rifle', 0, 0, 150), w = s.spawn('usa.rifle', 0, 5, 150); V.tick(.1, s); V.order(s, [w.id], 'move'); assert.equal(said.length, 0); V.order(s, [u.id], 'move'); assert.equal(said.at(-1).k, 'go');
+test('orders are answered, incoming fire is shouted about, and an army whose sound did not load stays silent', () => {
+  const s = field(), [V, said] = crew(), u = s.spawn('russia.rifle', 0, 0, 150), w = s.spawn('usa.rifle', 0, 5, 150); delete V.banks.usa; V.tick(.1, s); V.order(s, [w.id], 'move'); assert.equal(said.length, 0); V.order(s, [u.id], 'move'); assert.equal(said.at(-1).k, 'go');
   V.tick(3, s); for (let i = 0; i < 20 && said.at(-1).k !== 'incoming'; i++) { V.hear({ t: 'fall', x: 4, z: 150, k: 'barrage', team: 1 }, s, 0); V.tick(1, s); } assert.equal(said.at(-1).k, 'incoming'); V.on = false; const n = said.length; V.order(s, [u.id], 'move'); assert.equal(said.length, n, 'switched off'); });
 test('each army speaks its own language', () => { const s = field(), [V, said] = crew(); ARMIES.forEach((n, i) => { V.tick(5, s); V.order(s, [s.spawn(n + '.rifle', 0, i * 9, 150).id], 'move'); assert.equal(said.at(-1).of, n); }); });
 test('an enemy squad nobody can see gives nothing away', () => { const s = field(), [V, said] = crew(), u = s.spawn('russia.rifle', 1, 0, -200); u.fired = s.tick; for (let i = 0; i < 600; i++) { V.hear({ t: 'fall', x: 0, z: -200, k: 'barrage', team: 0 }, s, 0); V.hear({ t: 'shot', id: u.id, to: 0, w: 'rifle' }, s, 0); V.tick(.1, s, { at: u }); } assert.equal(said.length, 0); });

@@ -1,8 +1,8 @@
 // The playable militaries and the equipment each one really fields.
 // Each entry adjusts the shared role in data.js: tag is the short label, w renames or swaps weapons.
 export const NATIONS = {
-  usa: { name: 'United States', short: 'USA', camo: 1, paint: '#b39d76', cloth: '#7f7a5c', vest: '#5f5a43', band: null, units: {
-    rifle:  { name: 'Rifle squad', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'M4A1 carbines', mg: 'M249 SAW', law: 'M3E1 Carl Gustaf', frag: 'M67 grenades' } },
+  usa: { name: 'United States', short: 'USA', camo: 1, paint: '#b39d76', kit: 'ocp', fatigue: 9, cloth: '#a8996f', vest: '#7d6a49', band: null, units: {
+    rifle:  { name: 'Rifle squad', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'M4A1 and M7 rifles', mg: 'M249 SAW', law: 'M3E1 Carl Gustaf', frag: 'M67 grenades' } },
     at:     { name: 'Javelin team', tag: 'Javelin', arms: { atgm: 'FGM-148 Javelin', rifle: 'M4A1 carbines' } },
     drone:  { name: 'Switchblade team', tag: 'Switchblade', arms: { fpv: 'Switchblade 600', rifle: 'M4A1 carbines' } },
     recon:  { name: 'M1127 Stryker', tag: 'M1127', look: 'stryker', arms: { hmg: 'M2 .50 cal' } },
@@ -23,8 +23,8 @@ export const NATIONS = {
     mortar: { name: 'Bison mortar carrier', tag: 'Bison', look: 'bison', move: 'wheel', cost: 120, arms: { mortar: '81 mm mortar' } },
     heli:   { name: 'CH-146 Griffon', tag: 'Griffon', look: 'griffon', seats: 8, cost: 240, hp: 56, vision: 205, weapons: ['gau21'], arms: { gau21: 'GAU-21 .50 cal' }, hint: 'Armed scout. Sees far and chews up infantry, but carries no missiles. Lifts one squad.' },
     uav:    { name: 'Raven B', tag: 'Raven', look: 'wing' }, truck: { name: 'MSVS truck', tag: 'MSVS', look: 'msvs' } } },
-  nato: { name: 'NATO battlegroup', short: 'NATO', camo: 2, paint: '#5f6b48', cloth: '#6a6c4d', vest: '#50523a', band: null, units: {
-    rifle:  { name: 'Infantry section', tag: 'Rifles', gunner: 'light', tube: 'pzf', arms: { rifle: 'HK416 and G36', mg: 'MG5', law: 'Panzerfaust 3', frag: 'DM51 grenades' } },
+  nato: { name: 'NATO battlegroup', short: 'NATO', camo: 2, paint: '#5f6b48', kit: 'fleck', fatigue: 10, cloth: '#a5a279', vest: '#66664e', band: null, units: {
+    rifle:  { name: 'Infantry section', tag: 'Rifles', gunner: 'light', tube: 'pzf', arms: { rifle: 'G36 and G95A1', mg: 'MG5', law: 'Panzerfaust 3', frag: 'DM51 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'MELLS (Spike LR)', rifle: 'G36 rifles' } },
     drone:  { name: 'Loitering drone team', tag: 'Drones', arms: { fpv: 'Switchblade 600', rifle: 'G36 rifles' } },
     recon:  { name: 'Fennek', tag: 'Fennek', look: 'fennek', arms: { hmg: '40 mm GMG' } },
