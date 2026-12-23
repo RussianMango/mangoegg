@@ -45,7 +45,7 @@ export const NATIONS = {
     mortar: { name: 'M120 Rak', tag: 'Rak', look: 'rak', move: 'wheel', cost: 145, arms: { mortar: '120 mm auto-mortar' } },
     heli:   { name: 'AH-64D Apache', tag: 'Apache', look: 'apache', arms: { hellfire: 'AGM-114 Hellfire', chain30: 'M230 chain gun' } },
     uav:    { name: 'FlyEye', tag: 'FlyEye', look: 'wing' }, truck: { name: 'Jelcz 442', tag: 'Jelcz', look: 'jelcz' } } },
-  ukraine: { name: 'Ukraine', short: 'Ukraine', camo: 3, paint: '#6f7752', cloth: '#757a55', vest: '#55593c', band: '#3f8fe0', units: {
+  ukraine: { name: 'Ukraine', short: 'Ukraine', camo: 3, paint: '#6f7752', kit: 'pixel', fatigue: 6, cloth: '#b2a88a', vest: '#6c6446', band: '#3f8fe0', units: {
     rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-74 and CZ Bren 2', mg: 'PKM', law: 'RPG-7', frag: 'RGD-5 grenades' } },
     at:     { name: 'Stugna-P team', tag: 'Stugna-P', arms: { atgm: 'Stugna-P', rifle: 'AK-74 rifles' } },
     drone:  { name: 'FPV drone team', tag: 'FPV drones', cost: 85, arms: { fpv: 'FPV drones', rifle: 'AK-74 rifles' } },

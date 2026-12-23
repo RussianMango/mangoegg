@@ -1,7 +1,7 @@
 // What the soldiers shout, mutter and say to each other. Decides who speaks and when; audio.js makes it heard.
 // The lines were recorded beforehand with tools/voices.py, one sound file per nation. Nations without a file stay silent.
 import { UNITS, WEAPONS } from './data.js';
-const SPOKEN = { russia: 'sound/russia' }, near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), nation = t => UNITS[t].nation;
+const SPOKEN = { russia: 'sound/russia', ukraine: 'sound/ukraine' }, near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), nation = t => UNITS[t].nation;
 // key: loudness, how far it carries, and seconds before anyone may shout it again
 export const TONE = { contact: [1, 80, 5], fight: [.9, 72, 2], incoming: [1.1, 85, 4], drone: [1.05, 85, 8], armour: [1, 80, 7], hurt: [1.1, 80, 4], back: [1.05, 85, 5], pinned: [.95, 75, 8], charge: [1.1, 90, 3], won: [.95, 85, 5], kill: [.9, 80, 5], ride: [.8, 70, 6], out: [1, 80, 5], go: [.75, 110, 3], dig: [.8, 45, 14], supply: [.8, 45, 20], mutter: [1, 36, 6], chat: [1, 36, 6] };
 const URGENT = new Set(['incoming', 'drone', 'hurt', 'back', 'charge', 'out']);

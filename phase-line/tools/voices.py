@@ -1,17 +1,20 @@
-"""Records the soldiers' voices. Speech comes from the Piper voices "denis" and "dmitri" (recordings in the public domain, CC0),
-which are reshaped into six men and, for shouts, pushed higher, brighter and rougher. Every line is spoken several times; a Russian
-speech recogniser listens to each take and the clearest one is kept.
+"""Records the soldiers' voices, one sound file per nation. Speech comes from Piper voices whose recordings are in the public domain (CC0):
+"denis" and "dmitri" for Russian, "mykyta" and "tetiana" for Ukrainian. They are reshaped into six people and, for shouts, pushed higher,
+brighter and rougher. Every line is spoken several times; a speech recogniser listens to each take and the clearest one is kept.
 
-  pip install sherpa-onnx==1.12.40 numpy scipy pyworld-prebuilt      (and ffmpeg)
-  models from github.com/k2-fsa/sherpa-onnx/releases: tts-models/vits-piper-ru_RU-{denis,dmitri}-medium, asr-models/sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19
-  python voices.py MODELS WORK part 4      for part 0 to 3, then      python voices.py MODELS WORK join OUT
+  pip install sherpa-onnx==1.12.40 onnxruntime numpy scipy pyworld-prebuilt      (and ffmpeg)
+  models from github.com/k2-fsa/sherpa-onnx/releases, unpacked into MODELS:
+    denis, dmitri: tts-models/vits-piper-ru_RU-{denis,dmitri}-medium      asr: asr-models/sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19
+    uk-ukrainian_tts-medium: tts-models/vits-piper-uk_UA-ukrainian_tts-medium      asr-uk: asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+  python voices.py ukraine MODELS WORK part 4      for part 0 to 3, then      python voices.py ukraine MODELS WORK join OUT
 """
-import sys, os, re, json, glob, difflib, subprocess, numpy as np, scipy.signal as sg
+import sys, os, re, json, unicodedata, glob, difflib, subprocess, numpy as np, scipy.signal as sg
 
-# man: voice, length of the throat (smaller is a bigger man), pitch
-MEN = [('denis', 1.0, 1.0), ('dmitri', 1.0, 1.04), ('denis', .93, .86), ('dmitri', 1.07, 1.12), ('dmitri', .94, .9), ('denis', 1.06, 1.1)]
+# who speaks: voice, length of the throat (smaller is a bigger man), pitch
+MEN = {'russia': [('denis', 1.0, 1.0), ('dmitri', 1.0, 1.04), ('denis', .93, .86), ('dmitri', 1.07, 1.12), ('dmitri', .94, .9), ('denis', 1.06, 1.1)],
+       'ukraine': [('mykyta', 1.0, 1.0), ('mykyta', .93, .86), ('mykyta', 1.07, 1.14), ('mykyta', .97, 1.07), ('mykyta', 1.04, .92), ('tetiana', 1.0, 1.52)]}
 # key: how hard it is shouted (0 to 1), how many men record each line, the lines and what they mean
-LINES = {
+RUSSIAN = {
  'contact': (.8, 2, [('Контакт! Контакт!', 'Contact!'), ('Противник впереди!', 'Enemy ahead!'), ('Вижу противника!', 'I see the enemy!'), ('Вон они, в посадке!', 'There they are, in the tree line!'), ('Огонь! Открыть огонь!', 'Open fire!')]),
  'fight': (.7, 2, [('Прикрой, перезаряжаюсь!', 'Cover me, reloading!'), ('Патроны! Дай патроны!', 'Ammo, give me ammo!'), ('Держать позицию!', 'Hold the position!'), ('Не высовывайся!', 'Keep your head in!'), ('Бей короткими!', 'Short bursts!'), ('Слева! Слева обходят!', 'Left, they are coming round the left!'), ('Справа! Смотри справа!', 'Right, watch the right!'), ('Гранату! Давай гранату!', 'Grenade!'), ('Пулемёт, работай!', 'Machine gun, get to work!'), ('Прикрывай меня!', 'Cover me!')]),
  'incoming': (1, 3, [('Ложись! Всем лежать!', 'Get down, everyone down!'), ('Артиллерия! В укрытие!', 'Artillery, take cover!'), ('Прилёт! Все вниз!', 'Incoming, everyone down!'), ('Обстрел! Не вставать!', 'Shelling, stay down!')]),
@@ -33,11 +36,34 @@ LINES = {
  'chat': (0, 2, [('Закурить есть?', 'Got a smoke?'), ('Последняя осталась.', 'Only the last one left.'), ('Видишь кого-нибудь?', 'See anyone?'), ('Пока никого.', 'Nobody yet.'), ('Как твоя рука?', 'How is your arm?'), ('Нормально, жить буду.', 'Fine, I will live.'), ('Вода осталась?', 'Any water left?'), ('Ещё полфляги есть.', 'Half a flask.'), ('Ты сегодня спал?', 'Did you sleep today?'), ('Час, не больше.', 'An hour, no more.'), ('Слышишь? Кажется, дрон.', 'Hear that? A drone, I think.'), ('Нет, показалось.', 'No, you imagined it.'), ('Из дома пишут?', 'Any news from home?'), ('Дочка в школу пошла.', 'My daughter started school.'), ('Холодно сегодня.', 'Cold today.'), ('Зимой хуже будет.', 'Winter will be worse.'), ('Долго нам тут сидеть?', 'How long do we sit here?'), ('Пока не сменят.', 'Until we are relieved.'), ('Что на ужин?', 'What is for supper?'), ('Опять тушёнка.', 'Tinned meat again.')]),
  'radio': (.15, 1, [('Берёза, я Клён, приём.', 'Birch, this is Maple, over.'), ('Клён, я Берёза, слышу хорошо.', 'Maple, this is Birch, loud and clear.'), ('Принял, выполняю.', 'Understood, carrying on.'), ('Наблюдаю движение.', 'I see movement.'), ('Доложите обстановку.', 'Report the situation.'), ('Всё спокойно, конец связи.', 'All quiet, out.'), ('Продолжаем движение.', 'We are moving on.')]),
 }
-def cast():  # every recording to make: key, line, man, text, force
+UKRAINIAN = {
+ 'contact': [('Контакт! Контакт!', 'Contact!'), ('Ворог попереду!', 'Enemy ahead!'), ('Бачу противника!', 'I see the enemy!'), ('Он вони, в посадці!', 'There they are, in the tree line!'), ('Вогонь! Відкрити вогонь!', 'Open fire!')],
+ 'fight': [('Прикрий, перезаряджаюсь!', 'Cover me, reloading!'), ('Набої! Дай набої!', 'Ammo, give me ammo!'), ('Тримати позицію!', 'Hold the position!'), ('Не висовуйся!', 'Keep your head in!'), ('Бий короткими!', 'Short bursts!'), ('Зліва! Зліва обходять!', 'Left, they are coming round the left!'), ('Справа! Дивись справа!', 'Right, watch the right!'), ('Гранату! Давай гранату!', 'Grenade!'), ('Кулемет, працюй!', 'Machine gun, get to work!'), ('Прикривай мене!', 'Cover me!')],
+ 'incoming': [('Лягай! Всім лежати!', 'Get down, everyone down!'), ('Артилерія! В укриття!', 'Artillery, take cover!'), ('Виліт! Всі вниз!', 'They have fired, everyone down!'), ('Обстріл! Не вставати!', 'Shelling, stay down!')],
+ 'drone': [('Увага, дрон!', 'Watch out, drone!'), ('Пташка! Пташка летить!', 'A bird is coming!'), ('Збивай його! Збивай!', 'Shoot it down!'), ('Летить! Летить на нас!', 'It is coming at us!')],
+ 'armour': [('Танк! Танк попереду!', 'Tank ahead!'), ('Броня! Гранатомет сюди!', 'Armour, bring the launcher!'), ('Бий по гусеницях!', 'Hit the tracks!')],
+ 'hurt': [('Я поранений! Медика!', 'I am hit, medic!'), ('Допоможіть! Нога!', 'Help, my leg!'), ('У нас поранений!', 'We have a wounded man!'), ('Тягни його сюди!', 'Drag him over here!'), ('Сашко! Сашко, тримайся!', 'Sashko, hang on!')],
+ 'back': [('Відходимо! Відходимо!', 'Pull back!'), ('Назад! Всі назад!', 'Back, everyone back!'), ('Їх забагато!', 'There are too many of them!')],
+ 'pinned': [('Голови не підняти!', 'I cannot raise my head!'), ('Нас притисли вогнем!', 'We are pinned down!'), ('Дим! Потрібен дим!', 'We need smoke!')],
+ 'charge': [('Вперед! Вперед!', 'Forward!'), ('Слава Україні! За мною!', 'Glory to Ukraine, follow me!'), ('Пішли, пішли, пішли!', 'Go, go, go!'), ('Заходимо! Швидше!', 'Going in, faster!')],
+ 'won': [('Є! Позиція наша!', 'Yes, the position is ours!'), ('Закріплюємось, хлопці!', 'Dig in here, lads!'), ('Чудова робота!', 'Great work!')],
+ 'kill': [('Є влучання!', 'Hit!'), ('Горить! Він горить!', 'It is burning!'), ('Мінус один!', 'One less!')],
+ 'ride': [('Всі на броню!', 'Everyone on the armour!'), ('По машинах!', 'Mount up!')],
+ 'out': [('З машини! Швидко!', 'Off the vehicle, quick!'), ('Всі назовні! Бігом!', 'Everyone out, run!')],
+ 'go': [('Висуваємось.', 'Moving out.'), ('Прийняв, ідемо.', 'Understood, going.'), ('Пішли, хлопці.', 'Come on, lads.'), ('Йдемо тихо, за мною.', 'Quietly, behind me.'), ('Плюс, виконую.', 'Copy, on it.')],
+ 'dig': [('Копай глибше.', 'Dig deeper.'), ('Давай, давай, копаємо.', 'Come on, keep digging.')],
+ 'supply': [('Набої привезли!', 'The ammo is here!'), ('Набивай магазини.', 'Fill your magazines.')],
+ 'mutter': [('Поки тихо.', 'Quiet so far.'), ('Дивись уважно.', 'Keep your eyes open.'), ('Не подобається мені ця тиша.', 'I do not like this silence.'), ('Перевір зброю.', 'Check your weapon.')],
+ 'chat': [('Кава є?', 'Got any coffee?'), ('Зараз зварю.', 'I will make some.'), ('Бачиш когось?', 'See anyone?'), ('Поки нікого.', 'Nobody yet.'), ('Як твоя рука?', 'How is your arm?'), ('Нормально, жити буду.', 'Fine, I will live.'), ('Вода лишилась?', 'Any water left?'), ('Ще пів фляги є.', 'Half a flask.'), ('Ти сьогодні спав?', 'Did you sleep today?'), ('Годину, не більше.', 'An hour, no more.'), ('Чуєш? Здається, дрон.', 'Hear that? A drone, I think.'), ('Ні, здалося.', 'No, you imagined it.'), ('З дому пишуть?', 'Any news from home?'), ('Донька в школу пішла.', 'My daughter started school.'), ('Холодно сьогодні.', 'Cold today.'), ('Взимку гірше буде.', 'Winter will be worse.'), ('А де наш кіт?', 'Where is our cat?'), ('У бліндажі спить.', 'Asleep in the dugout.'), ('Що на вечерю?', 'What is for supper?'), ('Борщ волонтери привезли.', 'The volunteers brought borscht.')],
+ 'radio': [('Калина, я Дуб, прийом.', 'Kalyna, this is Oak, over.'), ('Дуб, я Калина, чую добре.', 'Oak, this is Kalyna, loud and clear.'), ('Плюс, прийняв.', 'Copy, understood.'), ('Спостерігаю рух.', 'I see movement.'), ('Доповідай обстановку.', 'Report the situation.'), ("Все спокійно, кінець зв'язку.", 'All quiet, out.'), ('Продовжуємо рух.', 'We are moving on.')],
+}
+SCRIPT = {'russia': RUSSIAN, 'ukraine': {k: (*RUSSIAN[k][:2], L) for k, L in UKRAINIAN.items()}}
+SHE = {'Я поранений! Медика!': 'Я поранена! Медика!', 'Прийняв, ідемо.': 'Прийняла, ідемо.', 'Плюс, прийняв.': 'Плюс, прийняла.'}  # said by a woman
+def cast(who):  # every recording to make: key, line, man, text, force
     out, i = [], 0
-    for k, (force, n, L) in LINES.items():
+    for k, (force, n, L) in SCRIPT[who].items():
         for j, (text, _) in enumerate(L):
-            for q in range(n): out.append((k, j, (i + q * 3 + (q > 1)) % 6, text, force))
+            for q in range(n): man = (i + q * 3 + (q > 1)) % 6; out.append((k, j, man, SHE.get(text, text) if MEN[who][man][0] == 'tetiana' else text, force))
             i += 1
     return out
 
@@ -63,25 +89,38 @@ def reshape(x, fs, rng, tract, tone, force, drag):  # another man, another mood
     if force: y = np.tanh(y * (1 + 1.8 * force))
     k = int(.008 * fs); y[:k] *= np.linspace(0, 1, k); y[-k * 2:] *= np.linspace(1, 0, k * 2); return y / np.abs(y).max() * .89
 
-def record(models, work, part, parts):
-    import sherpa_onnx as so; R = so.OfflineRecognizer.from_nemo_ctc(model=glob.glob(models + '/asr/model*.onnx')[0], tokens=models + '/asr/tokens.txt', num_threads=1); T = {}
-    for v in {m[0] for m in MEN}: d = f'{models}/{v}/'; T[v] = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(vits=so.OfflineTtsVitsModelConfig(model=f'{d}ru_RU-{v}-medium.onnx', tokens=d + 'tokens.txt', data_dir=d + 'espeak-ng-data', noise_scale=.75, noise_scale_w=.9), num_threads=1)))
+def engines(who, models):  # what speaks and what listens: say(voice, text, speed) and R
+    import sherpa_onnx as so
+    if who == 'russia':
+        T = {}; R = so.OfflineRecognizer.from_nemo_ctc(model=glob.glob(models + '/asr/model*.onnx')[0], tokens=models + '/asr/tokens.txt', num_threads=1)
+        for v in {m[0] for m in MEN[who]}: d = f'{models}/{v}/'; T[v] = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(vits=so.OfflineTtsVitsModelConfig(model=f'{d}ru_RU-{v}-medium.onnx', tokens=d + 'tokens.txt', data_dir=d + 'espeak-ng-data', noise_scale=.75, noise_scale_w=.9), num_threads=1)))
+        return lambda v, text, speed: np.array(T[v].generate(text, speed=speed).samples), R
+    import onnxruntime as ort  # this voice reads letters, not phonemes
+    d = models + '/asr-uk/'; R = so.OfflineRecognizer.from_transducer(encoder=d + 'encoder.int8.onnx', decoder=d + 'decoder.int8.onnx', joiner=d + 'joiner.int8.onnx', tokens=d + 'tokens.txt', model_type='nemo_transducer', num_threads=1)
+    f = models + '/uk-ukrainian_tts-medium/uk_UA-ukrainian_tts-medium.onnx'; M = json.load(open(f + '.json')); ids, sid = M['phoneme_id_map'], M['speaker_id_map']; o = ort.SessionOptions(); o.intra_op_num_threads = 1; N = ort.InferenceSession(f, o)
+    def say(v, text, speed):
+        p = [1, 0] + [q for c in unicodedata.normalize('NFD', text.lower()) for q in (*ids[c], 0)] + [2]
+        return N.run(None, {'input': np.array([p], np.int64), 'input_lengths': np.array([len(p)], np.int64), 'scales': np.array([.7, 1 / (speed * 1.48), .85], np.float32), 'sid': np.array([sid[v]], np.int64)})[0].squeeze()
+    return say, R
+
+def record(who, models, work, part, parts, fs=22050):
+    say, R = engines(who, models)
     def heard(x):
         x = sg.resample_poly(np.concatenate([np.zeros(7350), x, np.zeros(11025)]), 320, 441); s = R.create_stream(); s.accept_waveform(16000, x.astype(np.float32)); R.decode_stream(s); return s.result.text.strip().lower()
-    bare = lambda s: re.sub('[^а-я]', '', s.lower().replace('ё', 'е')); same = lambda a, b: difflib.SequenceMatcher(None, bare(a), bare(b)).ratio()
-    for i, (k, j, man, text, force) in list(enumerate(cast()))[part::parts]:
+    bare = lambda s: re.sub('[^а-яіїєґ]', '', s.lower().replace('ё', 'е')); same = lambda a, b: difflib.SequenceMatcher(None, bare(a), bare(b)).ratio()
+    for i, (k, j, man, text, force) in list(enumerate(cast(who)))[part::parts]:
         name = f'{work}/{k}-{j}-{man}'
         if os.path.exists(name + '.npy'): continue
-        voice, tract, pitch = MEN[man]; rng = np.random.default_rng(i); best = (-1,)
+        voice, tract, pitch = MEN[who][man]; rng = np.random.default_rng(i); best = (-1,)
         for take in range(10):
-            a = T[voice].generate(text, speed=.94 + .03 * (take % 5)); y = reshape(np.array(a.samples), a.sample_rate, rng, tract, (112 + 125 * force) * pitch * rng.uniform(.96, 1.05), force, .4 * force); h = heard(y); c = same(text, h)
+            y = reshape(say(voice, text, .94 + .03 * (take % 5)), fs, rng, tract, (112 + 125 * force) * pitch * rng.uniform(.96, 1.05), force, .4 * force); h = heard(y); c = same(text, h)
             if c > best[0]: best = (c, h, y)
             if c >= .97 and take > 0: break
         np.save(name, best[2].astype(np.float32)); open(name + '.txt', 'w').write(f'{best[0]:.2f}\t{text}\t{best[1]}')
 
-def join(work, out, fs=22050, gap=.25, least=.8):  # one sound file, and a list of where every line is in it
+def join(who, work, out, fs=22050, gap=.25, least=.8):  # one sound file, and a list of where every line is in it
     sound, clips, t = [np.zeros(int(gap * fs))], [], gap
-    for k, j, man, text, force in cast():
+    for k, j, man, text, force in cast(who):
         name = f'{work}/{k}-{j}-{man}'
         if float(open(name + '.txt').read().split('\t')[0]) < least: continue
         y = np.load(name + '.npy'); clips.append([k, j, man, round(t, 3), round(len(y) / fs, 3)]); sound += [y, np.zeros(int(gap * fs))]; t += (len(y) + int(gap * fs)) / fs
@@ -89,4 +128,4 @@ def join(work, out, fs=22050, gap=.25, least=.8):  # one sound file, and a list 
     json.dump({'clips': clips}, open(out + '.json', 'w'), separators=(',', ':')); print(len(clips), 'lines,', round(t), 'seconds,', os.path.getsize(out + '.mp3') // 1000, 'KB')
 
 if __name__ == '__main__':
-    models, work, what, last = sys.argv[1:5]; os.makedirs(work, exist_ok=True); join(work, last) if what == 'join' else record(models, work, int(what), int(last))
+    who, models, work, what, last = sys.argv[1:6]; os.makedirs(work, exist_ok=True); join(who, work, last) if what == 'join' else record(who, models, work, int(what), int(last))

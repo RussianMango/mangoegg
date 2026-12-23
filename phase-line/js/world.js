@@ -30,9 +30,9 @@ export function dress(mat, { fow = true, camo = false, sway = false, ground = fa
           if(uScheme>3.5&&uScheme<4.5){ float a=n2(q*vec2(.55,1.1)+3.),b=n2(q.yx*vec2(1.2,.6)+17.); k*=a>.62?vec3(.5,.52,.5):(b>.64?vec3(1.55,1.4,1.15):vec3(1.)); }
           else if(uScheme>2.5&&uScheme<4.5){ vec2 g=floor(q*4.5)/4.5; float a=n2(g*1.1+5.)+.18*h1(g),b=n2(g.yx*1.3+21.)+.18*h1(g+9.); k*=a>.72?vec3(.58,.6,.55):(b>.72?vec3(1.4,1.35,1.2):vec3(1.)); }
           else if(uScheme>1.5&&uScheme<4.5){ float a=n2(q*.8+3.),b=n2(q.yx*.9+17.); k=a>.7?vec3(.04,.043,.042):(b>.58?k*vec3(1.35,.86,.72):k); }
-          if(uScheme>4.5){ vec3 nn=abs(cross(emX,emY)); vec2 e=nn.x>max(nn.y,nn.z)?vO.zy:nn.y>nn.z?vO.xz:vO.xy, g=floor(e/.028); float s=.34*h1(g+3.);
+          if(uScheme>4.5){ vec3 nn=abs(cross(emX,emY)); vec2 e=nn.x>max(nn.y,nn.z)?vO.zy:nn.y>nn.z?vO.xz:vO.xy, g=floor(e/(uScheme>5.5?.034:.028)); float s=.34*h1(g+3.);
             float a=n2(g*vec2(.36,.27)+3.)+s,b=n2(g.yx*vec2(.4,.3)+31.)+s,c=n2(g*.43+57.)+s, f=smoothstep(.022,.08,length(abs(emX)+abs(emY)));
-            vec3 m=c>.99?vec3(.09,.1,.11):(b>.9?vec3(.32,.26,.22):(a>.6?vec3(.31,.43,.31):vec3(1.))); k*=mix(m,vec3(.52,.57,.5),f); }
+            vec3 m=c>.99?vec3(.09,.1,.11):(b>.9?vec3(.32,.26,.22):(a>.6?vec3(.31,.43,.31):vec3(1.))); vec3 av=vec3(.52,.57,.5); if(uScheme>5.5){ m=c>1.02?vec3(.15,.11,.1):(b>.86?vec3(.32,.27,.215):(a>.72?vec3(.36,.42,.28):(a>.5?vec3(.68,.72,.56):vec3(1.)))); av=vec3(.62,.6,.5); } k*=mix(m,av,f); }
           diffuseColor.rgb=k*(.84+.3*n2(vO.xz*7.+vO.y*6.)); float mud=smoothstep(1.3,.2,vO.y)*.35*n2(q*3.); if(uScheme>.5&&uScheme<4.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.15,.1),mud); }
           if(vBelt.x>.5) diffuseColor.rgb*=.55+1.1*step(.5,fract((vO.x+vBelt.y)*2.6));` : ''}
         ${ground ? `{ vec2 uvT=vW.xz/${MAP.toFixed(1)}+.5; if(all(greaterThan(uvT,vec2(0.)))&&all(lessThan(uvT,vec2(1.)))&&texture2D(trenchMap,uvT).r*4.<1.12) discard; } { float g=n2(vW.xz*2.6)*.5+n2(vW.xz*7.)*.3+n2(vW.xz*.6)*.2; diffuseColor.rgb*=.72+.56*g; }` : ''}
