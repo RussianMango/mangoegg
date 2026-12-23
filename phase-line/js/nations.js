@@ -11,7 +11,7 @@ export const NATIONS = {
     aa:     { name: 'M-SHORAD Stryker', tag: 'M-SHORAD', look: 'mshorad', move: 'wheel', weapons: ['aa30', 'stinger'], arms: { aa30: 'XM914 30 mm', stinger: 'Stinger' } },
     mortar: { name: 'M1129 mortar carrier', tag: 'M1129', look: 'm1129', move: 'wheel', arms: { mortar: 'M120 120 mm mortar' } },
     heli:   { name: 'AH-64E Apache', tag: 'Apache', look: 'apache', arms: { hellfire: 'AGM-114 Hellfire', chain30: 'M230 chain gun' } },
-    uav:    { name: 'RQ-20 Puma', tag: 'Puma', look: 'wing' }, truck: { name: 'M1083 truck', tag: 'M1083', look: 'fmtv' } } },
+    uav:    { name: 'RQ-20 Puma', tag: 'Puma', look: 'puma20' }, truck: { name: 'M1083 truck', tag: 'M1083', look: 'fmtv' } } },
   canada: { name: 'Canada', short: 'Canada', camo: 1, paint: '#5d6845', kit: 'cadpat', fatigue: 7, cloth: '#8d8763', vest: '#5a5a3e', band: null, units: {
     rifle:  { name: 'Rifle section', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'C7A2 rifles', mg: 'C9A2', law: 'Carl Gustaf M3', frag: 'C13 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'Spike LR2', rifle: 'C8A3 carbines' } },
@@ -22,7 +22,7 @@ export const NATIONS = {
     aa:     { name: 'RBS 70 NG detachment', tag: 'RBS 70', look: 'rbs70', move: 'wheel', cost: 100, hp: 34, armour: [4, 4, 4], weapons: ['rbs70', 'coax'], arms: { rbs70: 'RBS 70 NG missiles', coax: 'C6 machine gun' } },
     mortar: { name: 'Bison mortar carrier', tag: 'Bison', look: 'bison', move: 'wheel', cost: 120, arms: { mortar: '81 mm mortar' } },
     heli:   { name: 'CH-146 Griffon', tag: 'Griffon', look: 'griffon', seats: 8, cost: 240, hp: 56, vision: 205, weapons: ['gau21'], arms: { gau21: 'GAU-21 .50 cal' }, hint: 'Armed scout. Sees far and chews up infantry, but carries no missiles. Lifts one squad.' },
-    uav:    { name: 'Raven B', tag: 'Raven', look: 'wing' }, truck: { name: 'MSVS truck', tag: 'MSVS', look: 'msvs' } } },
+    uav:    { name: 'Raven B', tag: 'Raven', look: 'raven' }, truck: { name: 'MSVS truck', tag: 'MSVS', look: 'msvs' } } },
   nato: { name: 'NATO battlegroup', short: 'NATO', camo: 2, paint: '#5f6b48', kit: 'fleck', fatigue: 10, cloth: '#a5a279', vest: '#66664e', band: null, units: {
     rifle:  { name: 'Infantry section', tag: 'Rifles', gunner: 'light', tube: 'pzf', arms: { rifle: 'G36 and G95A1', mg: 'MG5', law: 'Panzerfaust 3', frag: 'DM51 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'MELLS (Spike LR)', rifle: 'G36 rifles' } },
@@ -33,7 +33,7 @@ export const NATIONS = {
     aa:     { name: 'Gepard 1A2', tag: 'Gepard', look: 'gepard', arms: { aa35: 'Twin 35 mm Oerlikon' } },
     mortar: { name: 'M113 mortar carrier', tag: 'M113', look: 'm113', arms: { mortar: 'Tampella 120 mm' } },
     heli:   { name: 'Tiger', tag: 'Tiger', look: 'tiger', arms: { hellfire: 'Hellfire missiles', chain30: 'GIAT 30 mm' } },
-    uav:    { name: 'RQ-20 Puma', tag: 'Puma UAV', look: 'wing' }, truck: { name: 'MAN HX60', tag: 'MAN HX', look: 'man' } } },
+    uav:    { name: 'RQ-20 Puma', tag: 'Puma UAV', look: 'puma20' }, truck: { name: 'MAN HX60', tag: 'MAN HX', look: 'man' } } },
   poland: { name: 'Poland', short: 'Poland', camo: 2, paint: '#66683f', kit: 'pantera', fatigue: 8, cloth: '#8c8e64', vest: '#53563a', band: null, units: {
     rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'MSBS Grot rifles', mg: 'UKM-2000P', law: 'RPG-7', frag: 'RGZ-89 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'Spike LR', rifle: 'MSBS Grot rifles' } },
@@ -44,7 +44,7 @@ export const NATIONS = {
     aa:     { name: 'ZSU-23-4MP Biała', tag: 'Biała', look: 'shilka', cost: 120, weapons: ['aa23', 'stinger'], arms: { aa23: 'Quad 23 mm', stinger: 'Grom missiles' } },
     mortar: { name: 'M120 Rak', tag: 'Rak', look: 'rak', move: 'wheel', cost: 145, arms: { mortar: '120 mm auto-mortar' } },
     heli:   { name: 'AH-64D Apache', tag: 'Apache', look: 'apache', arms: { hellfire: 'AGM-114 Hellfire', chain30: 'M230 chain gun' } },
-    uav:    { name: 'FlyEye', tag: 'FlyEye', look: 'wing' }, truck: { name: 'Jelcz 442', tag: 'Jelcz', look: 'jelcz' } } },
+    uav:    { name: 'FlyEye', tag: 'FlyEye', look: 'flyeye' }, truck: { name: 'Jelcz 442', tag: 'Jelcz', look: 'jelcz' } } },
   ukraine: { name: 'Ukraine', short: 'Ukraine', camo: 3, paint: '#6f7752', kit: 'pixel', fatigue: 6, cloth: '#b2a88a', vest: '#6c6446', band: '#3f8fe0', units: {
     rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-74 and CZ Bren 2', mg: 'PKM', law: 'RPG-7', frag: 'RGD-5 grenades' } },
     at:     { name: 'Stugna-P team', tag: 'Stugna-P', arms: { atgm: 'Stugna-P', rifle: 'AK-74 rifles' } },
@@ -52,7 +52,7 @@ export const NATIONS = {
     recon:  { name: 'Kozak-2M', tag: 'Kozak-2M', look: 'kozak', arms: { hmg: 'M2 .50 cal' } },
     ifv:    { name: 'BTR-4E Bucephalus', tag: 'BTR-4E', look: 'btr4', move: 'wheel', cost: 165, weapons: ['ac30', 'tow', 'coax'], arms: { ac30: 'ZTM-1 30 mm', tow: 'Barrier missiles', coax: 'KT-7.62' } },
     tank:   { name: 'T-64BV', tag: 'T-64BV', look: 't64', cost: 205, armour: [440, 180, 65], weapons: ['gun125', 'coax'], arms: { gun125: '2A46M 125 mm', coax: 'PKT' } },
-    aa:     { name: 'Gepard 1A2', tag: 'Gepard', look: 'gepard', arms: { aa35: 'Twin 35 mm Oerlikon' } },
+    aa:     { name: 'Gepard 1A2', tag: 'Gepard', look: 'gepardUa', arms: { aa35: 'Twin 35 mm Oerlikon' } },
     mortar: { name: 'Bars-8MMK', tag: 'Bars-8', look: 'bars', move: 'wheel', cost: 125, arms: { mortar: '120 mm mortar' } },
     heli:   { name: 'Mi-24P', tag: 'Mi-24P', look: 'mi24', seats: 8, hp: 68, speed: 25, arms: { hellfire: 'Shturm missiles', chain30: 'GSh-30-2K' } },
     uav:    { name: 'Mavic 3', tag: 'Mavic 3', look: 'quad' }, truck: { name: 'KrAZ-6322', tag: 'KrAZ', look: 'kraz' } } },
@@ -66,7 +66,7 @@ export const NATIONS = {
     aa:     { name: '2K22M Tunguska', tag: 'Tunguska', look: 'tunguska', cost: 130, weapons: ['aa30', 'stinger'], arms: { aa30: 'Twin 2A38 30 mm', stinger: '9M311 missiles' } },
     mortar: { name: '2S9 Nona', tag: 'Nona', look: 'nona', arms: { mortar: '2A51 120 mm' } },
     heli:   { name: 'Ka-52 Alligator', tag: 'Ka-52', look: 'ka52', hp: 66, arms: { hellfire: 'Vikhr missiles', chain30: '2A42 30 mm' } },
-    uav:    { name: 'Orlan-10', tag: 'Orlan-10', look: 'wing' }, truck: { name: 'Ural-4320', tag: 'Ural', look: 'ural' } } },
+    uav:    { name: 'Orlan-10', tag: 'Orlan-10', look: 'orlan' }, truck: { name: 'Ural-4320', tag: 'Ural', look: 'ural' } } },
 };
 // What each army fires when artillery is called.
 export const BATTERY = {
