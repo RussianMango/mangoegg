@@ -1,5 +1,5 @@
 """Records the soldiers' voices, one sound file per nation. Speech comes from Piper voices whose recordings are in the public domain (CC0):
-"denis" and "dmitri" for Russian, "mykyta" and "tetiana" for Ukrainian, "joe", "bryce", "norman" and "kristin" for English, and "pierre" for French, which is
+"denis" and "dmitri" for Russian, "mykyta" and "tetiana" for Ukrainian, "joe", "bryce", "norman" and "kristin" for English, "mc_speech" and "gosia" for Polish, and "pierre" for French, which is
 the exception: UPMC Pierre, recorded by Pierre Chauvin, is CC BY-SA 4.0, so the French recordings carry that licence too. They are reshaped into six people and, for shouts, pushed higher,
 brighter and rougher. Every line is spoken several times; a speech recogniser listens to each take and the clearest one is kept.
 
@@ -7,6 +7,7 @@ brighter and rougher. Every line is spoken several times; a speech recogniser li
   models from github.com/k2-fsa/sherpa-onnx/releases, unpacked into MODELS:
     denis, dmitri: tts-models/vits-piper-ru_RU-{denis,dmitri}-medium      asr: asr-models/sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19
     ca/en_US-{joe,bryce,norman,kristin}-medium, ca/fr_FR-upmc-medium: tts-models/vits-piper- and the same name
+    pl/pl_PL-{mc_speech,gosia}-medium: tts-models/vits-piper- and the same name
     uk-ukrainian_tts-medium: tts-models/vits-piper-uk_UA-ukrainian_tts-medium      asr-uk: asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
   python voices.py ukraine MODELS WORK part 4      for part 0 to 3, then      python voices.py ukraine MODELS WORK join OUT
 """
@@ -15,9 +16,10 @@ import sys, os, re, json, unicodedata, glob, difflib, subprocess, numpy as np, s
 # who speaks: voice, length of the throat (smaller is a bigger man), pitch
 MEN = {'russia': [('denis', 1.0, 1.0), ('dmitri', 1.0, 1.04), ('denis', .93, .86), ('dmitri', 1.07, 1.12), ('dmitri', .94, .9), ('denis', 1.06, 1.1)],
        'ukraine': [('mykyta', 1.0, 1.0), ('mykyta', .93, .86), ('mykyta', 1.07, 1.14), ('mykyta', .97, 1.07), ('mykyta', 1.04, .92), ('tetiana', 1.0, 1.52)],
-       'canada': [('joe', 1.0, 1.0), ('pierre', 1.0, 1.03), ('pierre', .93, .88), ('bryce', 1.0, 1.05), ('norman', .97, .9), ('kristin', 1.0, 1.5)]}
-PACE = {'bryce': 1.32, 'norman': 1.15, 'kristin': 1.12}  # slow talkers, hurried along
-PIPER = {'denis': 'denis/ru_RU-denis-medium', 'dmitri': 'dmitri/ru_RU-dmitri-medium', 'pierre': 'ca/fr_FR-upmc-medium/fr_FR-upmc-medium', **{v: f'ca/en_US-{v}-medium/en_US-{v}-medium' for v in ('joe', 'bryce', 'norman', 'kristin')}}
+       'canada': [('joe', 1.0, 1.0), ('pierre', 1.0, 1.03), ('pierre', .93, .88), ('bryce', 1.0, 1.05), ('norman', .97, .9), ('kristin', 1.0, 1.5)],
+       'poland': [('mc_speech', 1.03, .94), ('mc_speech', 1.0, 1.0), ('mc_speech', .92, .86), ('mc_speech', 1.05, 1.13), ('mc_speech', .97, 1.07), ('gosia', 1.0, 1.5)]}
+PACE = {'gosia': 1.38, 'mc_speech': 1.12, 'bryce': 1.32, 'norman': 1.15, 'kristin': 1.12}  # slow talkers, hurried along
+PIPER = {'denis': 'denis/ru_RU-denis-medium', 'dmitri': 'dmitri/ru_RU-dmitri-medium', 'pierre': 'ca/fr_FR-upmc-medium/fr_FR-upmc-medium', **{v: f'ca/en_US-{v}-medium/en_US-{v}-medium' for v in ('joe', 'bryce', 'norman', 'kristin')}, **{v: f'pl/pl_PL-{v}-medium/pl_PL-{v}-medium' for v in ('mc_speech', 'gosia')}}
 # key: how hard it is shouted (0 to 1), how many men record each line, the lines and what they mean
 RUSSIAN = {
  'contact': (.8, 2, [('Контакт! Контакт!', 'Contact!'), ('Противник впереди!', 'Enemy ahead!'), ('Вижу противника!', 'I see the enemy!'), ('Вон они, в посадке!', 'There they are, in the tree line!'), ('Огонь! Открыть огонь!', 'Open fire!')]),
@@ -84,13 +86,34 @@ CANADIAN = {
  'chat': [('Got any coffee left?', 'Il reste du café?'), ('Just the cold stuff.', 'Juste du café froid.'), ('You see anything?', 'Tu vois quelque chose?'), ('Nothing yet.', "Rien pour l'instant."), ("How's the arm?", 'Comment va ton bras?'), ("It's fine, I'll live.", 'Je vais survivre.'), ('So, who won the hockey game?', 'Qui a gagné le match de hockey?'), ("Don't ask. We lost again.", 'Demande pas. On a encore perdu.'), ('Did you get any sleep?', 'As-tu dormi un peu?'), ('An hour, maybe.', 'Une heure, peut-être.'), ('You hear that? Sounds like a drone.', 'Tu entends ça? On dirait un drone.'), ("No, that's just the wind.", "Non, c'est juste le vent."), ('Any word from home?', 'Des nouvelles de la maison?'), ('My daughter lost her first tooth.', 'Ma fille a perdu sa première dent.'), ('Cold today, eh?', 'Il fait froid, hein?'), ('You call this cold?', 'Tu appelles ça du froid?'), ('How long are we out here?', 'On reste ici combien de temps?'), ('Until somebody tells us.', "Jusqu'à nouvel ordre."), ("What's for supper?", "Qu'est-ce qu'on mange ce soir?"), ('Rations. Again.', 'Encore des rations.')],
  'radio': [('Alpha one, this is Bravo two, over.', 'Alpha un, ici Bravo deux, à vous.'), ('Bravo two, I hear you loud and clear.', 'Bravo deux, je vous reçois cinq sur cinq.'), ('Roger that, moving now.', 'Bien reçu, on avance.'), ('I have movement to the north.', 'Je vois du mouvement au nord.'), ('Send me a report.', 'Envoyez votre rapport.'), ('All quiet here, out.', 'Rien à signaler, terminé.'), ('We are moving forward.', "On continue d'avancer.")],
 }
-SCRIPT = {'russia': RUSSIAN, **{n: {k: (*RUSSIAN[k][:2], L) for k, L in S.items()} for n, S in {'ukraine': UKRAINIAN, 'canada': CANADIAN}.items()}}
-SHE = {'Я поранений! Медика!': 'Я поранена! Медика!', 'Прийняв, ідемо.': 'Прийняла, ідемо.', 'Плюс, прийняв.': 'Плюс, прийняла.'}  # said by a woman
+POLISH = {
+ 'contact': [('Kontakt! Kontakt z przodu!', 'Contact front!'), ('Wróg na wprost!', 'Enemy dead ahead!'), ('Widzę ich, na godzinie drugiej!', "I see them, two o'clock!"), ('Są tam, w lesie!', 'They are in the woods, in the tree line!'), ('Ognia! Otworzyć ogień!', 'Open fire!')],
+ 'fight': [('Osłaniaj mnie, przeładowuję!', 'Cover me, reloading!'), ('Amunicja! Dajcie amunicję!', 'Ammo, give me ammo!'), ('Utrzymać pozycję!', 'Hold the position!'), ('Nie wychylaj się!', 'Keep your head in!'), ('Krótkimi seriami!', 'Short bursts!'), ('Z lewej! Obchodzą nas z lewej!', 'Left, they are coming round the left!'), ('Uważaj na prawą stronę!', 'Watch the right side!'), ('Granat! Rzucam granat!', 'Throwing a grenade!'), ('Karabin maszynowy, ognia!', 'Machine gun, fire!'), ('Osłaniam cię! Biegnij!', 'I have you covered, run!')],
+ 'incoming': [('Padnij! Wszyscy na ziemię!', 'Get down, everyone on the ground!'), ('Artyleria! Kryć się!', 'Artillery, take cover!'), ('Ostrzał! Wszyscy do okopu!', 'They are shelling us, everyone down!'), ('Nie wstawać! Leżeć!', 'Do not get up, stay down!')],
+ 'drone': [('Uwaga, dron!', 'Watch out, drone!'), ('Uwaga! Nad nami dron!', 'Drone above us!'), ('Zestrzelić go! Strzelaj!', 'Shoot it down, fire!'), ('Leci prosto na nas!', 'It is coming right at us!')],
+ 'armour': [('Uwaga, czołg na wprost!', 'Tank ahead!'), ('Pancerka! Granatnik do mnie!', 'Armour, bring me the launcher!'), ('Bij po gąsienicach!', 'Hit the tracks!')],
+ 'hurt': [('Jestem ranny! Medyk!', 'I am hit, medic!'), ('Pomocy! Moja noga!', 'Help, my leg!'), ('Mamy rannego!', 'We have a wounded man!'), ('Ciągnij go tutaj!', 'Drag him over here!'), ('Trzymaj się, Tomek!', 'Hang on, Tomek!')],
+ 'back': [('Wycofać się! Wycofać się!', 'Pull back!'), ('Do tyłu! Wszyscy do tyłu!', 'Back, everyone back!'), ('Jest ich za dużo!', 'There are too many of them!')],
+ 'pinned': [('Nie mogę podnieść głowy!', 'I cannot raise my head!'), ('Przygwoździli nas ogniem!', 'They have us pinned down!'), ('Potrzebny nam dym!', 'Smoke, we need smoke!')],
+ 'charge': [('Naprzód! Naprzód!', 'Forward!'), ('Za mną! Do ataku!', 'Follow me, attack!'), ('Dalej, dalej, dalej!', 'Go, go, go!'), ('Wchodzimy! Szybciej!', 'Going in, faster!')],
+ 'won': [('Pozycja zajęta!', 'Position taken!'), ('Okopać się tutaj, chłopaki!', 'Dig in here, lads!'), ('Dobra robota, wszyscy!', 'Good work, everyone!')],
+ 'kill': [('Trafiony! Dobry strzał!', 'Hit, good shot!'), ('Pali się! Pali się!', 'It is burning!'), ('Jeden mniej!', 'One less!')],
+ 'ride': [('Do wozu! Ruszamy!', 'Into the vehicle, we are off!'), ('Wsiadać! Szybko!', 'Mount up, quick!')],
+ 'out': [('Z wozu! Szybko!', 'Off the vehicle, quick!'), ('Wszyscy na zewnątrz! Biegiem!', 'Everyone out, run!')],
+ 'go': [('Ruszamy.', 'Moving out.'), ('Przyjąłem, idziemy.', 'Understood, going.'), ('Chodźcie, chłopaki.', 'Come on, lads.'), ('Po cichu, za mną.', 'Quietly, behind me.'), ('Zrozumiałem, wykonuję.', 'Understood, on it.')],
+ 'dig': [('Musisz kopać głębiej.', 'Dig deeper.'), ('Dawaj, dawaj, kopiemy dalej.', 'Come on, keep digging.')],
+ 'supply': [('Amunicja dojechała!', 'The ammo is here!'), ('Ładujcie magazynki.', 'Fill your magazines.')],
+ 'mutter': [('Na razie spokój.', 'Quiet so far.'), ('Miejcie oczy otwarte.', 'Keep your eyes open.'), ('Nie podoba mi się ta cisza.', 'I do not like this silence.'), ('Sprawdź broń.', 'Check your weapon.')],
+ 'chat': [('Jest jeszcze kawa?', 'Any coffee left?'), ('Tylko zimna.', 'Only cold.'), ('Widzisz coś?', 'See anything?'), ('Na razie nic.', 'Nothing yet.'), ('Jak twoja ręka?', 'How is your arm?'), ('W porządku, przeżyję.', 'Fine, I will live.'), ('Kto wygrał mecz?', 'Who won the match?'), ('Nie pytaj. Znowu przegraliśmy.', 'Do not ask. We lost again.'), ('Udało ci się przespać?', 'Did you manage to sleep?'), ('Może godzinę.', 'An hour, maybe.'), ('Słyszysz? To chyba dron.', 'Hear that? A drone, I think.'), ('Nie, to tylko wiatr.', 'No, just the wind.'), ('Masz wieści z domu?', 'Any news from home?'), ('Córka poszła do szkoły.', 'My daughter started school.'), ('Zimno dzisiaj.', 'Cold today.'), ('Zimą będzie gorzej.', 'Winter will be worse.'), ('Co dzisiaj na obiad?', 'What is for dinner today?'), ('Znowu konserwa.', 'Tinned meat again.'), ('Babcia przysłała pierogi.', 'Grandma sent pierogi.'), ('No to dawaj, nie gadaj!', 'Then hand them over, stop talking!')],
+ 'radio': [('Orzeł, tu Wisła, odbiór.', 'Eagle, this is Vistula, over.'), ('Wisła, tu Orzeł, słyszę cię dobrze.', 'Vistula, this is Eagle, I hear you well.'), ('Przyjąłem, ruszamy.', 'Understood, moving.'), ('Widzę ruch na północy.', 'I see movement to the north.'), ('Podaj swoją sytuację.', 'Report your situation.'), ('Wszystko spokojnie, bez odbioru.', 'All quiet, out.'), ('Idziemy dalej do przodu.', 'We are moving on.')],
+}
+SCRIPT = {'russia': RUSSIAN, **{n: {k: (*RUSSIAN[k][:2], L) for k, L in S.items()} for n, S in {'ukraine': UKRAINIAN, 'canada': CANADIAN, 'poland': POLISH}.items()}}
+SHE = {'Я поранений! Медика!': 'Я поранена! Медика!', 'Прийняв, ідемо.': 'Прийняла, ідемо.', 'Плюс, прийняв.': 'Плюс, прийняла.', 'Jestem ranny! Medyk!': 'Jestem ranna! Medyk!', 'Przyjąłem, idziemy.': 'Przyjęłam, idziemy.', 'Zrozumiałem, wykonuję.': 'Zrozumiałam, wykonuję.', 'Przyjąłem, ruszamy.': 'Przyjęłam, ruszamy.'}  # said by a woman
 def cast(who):  # every recording to make: key, line, man, text, force
     out, i = [], 0
     for k, (force, n, L) in SCRIPT[who].items():
         for j, (text, second) in enumerate(L):
-            for q in range(n): man = (i + q * 3 + (q > 1)) % 6; out.append((k, j, man, SHE.get(text, text) if MEN[who][man][0] == 'tetiana' else second if MEN[who][man][0] == 'pierre' else text, force))
+            for q in range(n): man = (i + q * 3 + (q > 1)) % 6; out.append((k, j, man, SHE.get(text, text) if MEN[who][man][0] in ('tetiana', 'gosia') else second if MEN[who][man][0] == 'pierre' else text, force))
             i += 1
     return out
 

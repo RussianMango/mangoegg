@@ -34,7 +34,7 @@ export const NATIONS = {
     mortar: { name: 'M113 mortar carrier', tag: 'M113', look: 'm113', arms: { mortar: 'Tampella 120 mm' } },
     heli:   { name: 'Tiger', tag: 'Tiger', look: 'tiger', arms: { hellfire: 'Hellfire missiles', chain30: 'GIAT 30 mm' } },
     uav:    { name: 'RQ-20 Puma', tag: 'Puma UAV', look: 'wing' }, truck: { name: 'MAN HX60', tag: 'MAN HX', look: 'man' } } },
-  poland: { name: 'Poland', short: 'Poland', camo: 2, paint: '#66683f', cloth: '#6b6845', vest: '#4a4a30', band: null, units: {
+  poland: { name: 'Poland', short: 'Poland', camo: 2, paint: '#66683f', kit: 'pantera', fatigue: 8, cloth: '#8c8e64', vest: '#53563a', band: null, units: {
     rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'MSBS Grot rifles', mg: 'UKM-2000P', law: 'RPG-7', frag: 'RGZ-89 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'Spike LR', rifle: 'MSBS Grot rifles' } },
     drone:  { name: 'Warmate team', tag: 'Warmate', arms: { fpv: 'Warmate drones', rifle: 'MSBS Grot rifles' } },
