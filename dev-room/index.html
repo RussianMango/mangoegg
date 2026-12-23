@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Dev room | MangoEgg</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#160d26;--ink:#f6f0ff;--dim:#cbbce6;--pink:#ff5cae;--cyan:#4fe5ee}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif}
+a{color:var(--ink);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+nav{padding:14px max(5vw,16px)}
+main{flex:1;display:grid;place-items:center;padding:16px 16px 14vh}
+form{width:min(400px,100%)}
+h1,button{font-family:"Pixelify Sans",Inter,sans-serif}
+h1{font-size:52px;line-height:1.05;margin:0 0 24px}
+label{display:block;font-weight:600;margin-bottom:8px}
+input{width:100%;min-height:52px;padding:8px 14px;font:inherit;font-size:18px;color:var(--ink);background:#2a1550;border:2px solid #7a5bb0;border-radius:6px}
+button{width:100%;min-height:58px;margin-top:16px;border:0;border-radius:6px;background:var(--pink);color:#25051a;font-size:26px;font-weight:700;box-shadow:0 6px 0 #a92769;cursor:pointer}
+button:hover{background:#ff80c1}button:disabled{opacity:.6;cursor:default}
+#say{min-height:28px;margin:22px 0 8px;color:var(--dim)}#say.bad{color:#ff9fb0}
+progress{width:100%;height:10px;accent-color:var(--cyan)}
+</style></head><body>
+<nav><a href="../">Back to MangoEgg</a></nav>
+<main><form id="door">
+<h1>Dev room</h1>
+<input type="text" name="username" value="dev room" autocomplete="username" hidden>
+<label for="word">Password</label>
+<input id="word" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required autofocus>
+<button id="open">Open</button>
+<p id="say" role="status"></p><progress id="bar" max="1" value="0" aria-label="Loading" hidden></progress>
+</form></main>
+<script>
+// The build in files/ is encrypted. The password makes the key, here in the browser, and is never sent anywhere. See publish.mjs.
+(() => {
+  const $ = id => document.getElementById(id), KEPT = 'dev-room-key';
+  const bytesOf = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const say = (text, bad) => { $('say').textContent = text; $('say').className = bad ? 'bad' : ''; };
+  const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg', json: 'application/json' };
+
+  async function get(url, options) {
+    for (let go = 0; ; go++) {
+      try { const r = await fetch(url, options); if (!r.ok) throw new Error(r.status); return r; }
+      catch (e) { if (go === 2) throw e; await new Promise(done => setTimeout(done, 800)); }
+    }
+  }
+  async function stretch(word, lock) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(word), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytesOf(lock.salt), iterations: lock.iterations }, base, 256));
+  }
+  const unseal = (key, bytes) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+
+  // Returns false when the key is wrong. Otherwise it replaces this page with the build.
+  async function enter(raw, lock) {
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    let list;
+    try { list = JSON.parse(new TextDecoder().decode(await unseal(key, bytesOf(lock.list)))); } catch { return false; }
+    try { sessionStorage.setItem(KEPT, btoa(String.fromCharCode(...raw))); } catch {}
+    say('Loading'); $('bar').hidden = false;
+    const paths = Object.keys(list), urls = {}, todo = [...paths];
+    let page, done = 0;
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      for (let path; (path = todo.shift());) {
+        const plain = await unseal(key, new Uint8Array(await (await get('files/' + list[path])).arrayBuffer()));
+        if (path === 'index.html') page = new TextDecoder().decode(plain);
+        else urls[path] = URL.createObjectURL(new Blob([plain], { type: TYPES[path.split('.').pop()] }));
+        $('bar').value = ++done / paths.length;
+      }
+    }));
+    // The build asks for its files by path, so point each path at its unlocked copy.
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(path) { src.set.call(this, urls[path] ?? path); } });
+    page = page.replace(/\b(src|href)="([^"]+)"/g, (all, name, path) => urls[path] ? `${name}="${urls[path]}"` : all);
+    document.open(); document.write(page); document.close();
+    return true;
+  }
+
+  async function unlock(rawFor) {
+    $('open').disabled = true; say('Checking');
+    try {
+      const lock = await (await get('lock.json', { cache: 'no-cache' })).json(), raw = await rawFor(lock);
+      if (await enter(raw, lock)) return;
+      try { sessionStorage.removeItem(KEPT); } catch {}
+      return 'wrong';
+    } catch (e) { console.error(e); return 'failed'; }
+  }
+  function settle(result, typed) {
+    if (!result) return;
+    $('open').disabled = false; $('bar').hidden = true;
+    if (result === 'failed') say('It didn\u2019t load. Check your connection and try again.', true);
+    else if (typed) { say('Wrong password. Try again.', true); $('word').select(); }
+    else say('');
+  }
+  $('door').addEventListener('submit', async e => {
+    e.preventDefault();
+    const word = $('word').value.trim();
+    settle(await unlock(lock => stretch(word, lock)), true);
+  });
+  // Reloading the same tab doesn't ask again. Closing it does.
+  let kept; try { kept = sessionStorage.getItem(KEPT); } catch {}
+  if (kept) unlock(() => bytesOf(kept)).then(r => settle(r, false));
+})();
+</script></body></html>
