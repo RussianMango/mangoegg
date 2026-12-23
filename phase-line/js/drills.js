@@ -1,7 +1,7 @@
 // What squads do without being told, on both sides: get down or run clear when shells fall, shoot at attack drones,
 // and clear a trench once they are in it. Modelled on infantry battle drills. No graphics, no randomness of its own.
 import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
-import { HALF, clamp, lerp } from './map.js';
+import { HALF, BASES, clamp, lerp } from './map.js'; import { findPath } from './path.js';
 const hyp = Math.hypot, foot = u => UNITS[u.type].move === 'foot', air = u => !!UNITS[u.type].alt, N = () => RULES.drill;
 export const flying = s => { const k = clamp(s.t / s.T, 0, 1); return [lerp(s.x, s.tx, k), lerp(s.z, s.tz, k)]; };
 const duck = (sim, u, ticks) => { u.down = Math.max(u.down || 0, sim.tick + ticks); };
@@ -16,6 +16,25 @@ export function shelter(sim, u, reach) { const m = sim.map, men = UNITS[u.type].
   for (let r = 4; r <= reach && !best; r += 4) for (let q = 0; q < 12; q++) { const x = u.x + Math.cos(q * .5236) * r, z = u.z + Math.sin(q * .5236) * r; if (Math.abs(x) < HALF - 8 && Math.abs(z) < HALF - 8 && m.trench[m.cell(x, z)]) { best = [x, z]; bd = r; break; } }
   m.buildings.forEach((b, i) => { const d = hyp(b.x - u.x, b.z - u.z); if (b.kind !== 'tank' && d < bd && !(sim.scars.h[i] > 75)) { bd = d; best = [b.x, b.z]; } });
   if (!best || sim.units.some(v => v !== u && foot(v) && !v.in && hyp(v.x - best[0], v.z - best[1]) < 7)) return null; const p = m.defence(best[0], best[1], [men], u.team ? Math.PI / 2 : -Math.PI / 2)?.posts[0]; return p ? [p.x, p.z, p.def] : null; }
+
+// ---- falling back
+// Troops who break do not run home. They make for the best cover close by, out of the enemy's sight, and regroup there.
+export function refuge(sim, u) { const F = RULES.rally, m = sim.map, D = UNITS[u.type], men = foot(u), sky = air(u), cost = m.cost[D.move], s = u.team ? -1 : 1, Z = beaten(sim), reach = sky ? F.air : men ? F.men : F.reach;
+  const foes = sim.units.filter(e => e.team !== u.team && !e.in && e.w.length && e.hp > 0 && sim.visible(e, u.team)).map(e => ({ x: e.x, z: e.z, d: hyp(e.x - u.x, e.z - u.z), h: sim.eye(e) })).filter(e => e.d < 260).sort((a, b) => a.d - b.d).slice(0, 4); if (!foes.length && u.hit) foes.push({ x: u.hit.x, z: u.hit.z, d: hyp(u.hit.x - u.x, u.hit.z - u.z), h: 1.9 });
+  const pals = sim.units.filter(v => v !== u && v.team === u.team && !v.in && hyp(v.x - u.x, v.z - u.z) < reach + 30), list = [];
+  for (let r = 0; r <= reach; r += r < 32 ? 8 : 12) for (let q = 0, n = r ? r < 20 ? 8 : 16 : 1; q < n; q++) { const x = u.x + Math.cos(q * 6.2832 / n) * r, z = u.z + Math.sin(q * 6.2832 / n) * r; if (Math.abs(x) > HALF - 8 || Math.abs(z) > HALF - 8 || hyp(x - BASES[1 - u.team].x, z - BASES[1 - u.team].z) < RULES.baseRadius || Z.some(b => inside(b, x, z))) continue; const c = m.cell(x, z); if (!sky && !cost[c]) continue;
+    let v = -r / F.far + (z - u.z) * s / 160; if (men) v += m.trench[c] ? 1.3 : m.urban[c] ? 1.05 : m.forest[c] ? 1 : 0; else if (!sky) v += m.brush[c] || m.forest[c] ? .7 : 0;
+    for (const e of foes) { const d = hyp(e.x - x, e.z - z); if (d < F.clear) v -= (F.clear - d) / F.clear * 1.6; if (d < e.d) v -= Math.min(.7, (e.d - d) / 40); else if (sky) v += Math.min(1, (d - e.d) / 90) / foes.length; }
+    if (pals.some(p => hyp(p.x - x, p.z - z) < (men && foot(p) ? 7 : 9))) v -= .7; else if (pals.some(p => !p.broken && hyp(p.x - x, p.z - z) < 40)) v += .2; list.push([v, x, z, r]); }
+  // Sight lines and routes take longer to work out, so only for the most promising.
+  list.sort((a, b) => b[0] - a[0]); const best = list.slice(0, 24); for (const p of best) p[0] += 1.2 * (foes.length ? foes.filter(e => !sim.los(e.x, e.z, e.h, p[1], p[2], D.alt || 1.7)).length / foes.length : 0); best.sort((a, b) => b[0] - a[0]);
+  for (const [, x, z, r] of best.slice(0, 5)) { if (r < 9 || sky) return [x, z]; const w = findPath(cost, u.x, u.z, x, z), end = w.at(-1); let l = 0; for (let i = 1; i < w.length; i++) l += hyp(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1]); if (hyp(end[0] - x, end[1] - z) < 6 && l < r * 1.7 + 12) return [x, z]; } return [u.x, u.z]; }
+export function fallBack(sim, u) { const [x, z] = refuge(sim, u), men = foot(u), foe = u.hit ? Math.atan2(u.hit.z - z, u.hit.x - x) : u.team ? Math.PI / 2 : -Math.PI / 2; u.fled = sim.tick; u.guard = null; u.def = null; u.path = null; let at = { x, z, face: foe };
+  if (men) { const p = sim.map.defence(x, z, [UNITS[u.type].men], foe)?.posts[0]; if (p && hyp(p.x - x, p.z - z) < 14 && !sim.units.some(v => v !== u && foot(v) && !v.in && hyp(v.x - p.x, v.z - p.z) < 7)) at = { x: p.x, z: p.z, face: p.a, def: p.def }; }
+  if (sim.stranded(u)) return void (u.orders = []); if (u.smoke && u.hit) sim.popSmoke(u.team, [u.id]); u.orders = [{ type: 'move', ...at, auto: 'cover' }]; }
+// Once in cover they shoot back, steady themselves, and then answer orders again. The lightly wounded return to their squad while it stays put.
+export function regroup(sim, u, DT) { const F = RULES.rally; if (u.broken) { if (u.orders.length && sim.tick - u.fled > F.limit) { u.orders = []; u.path = null; } if (u.orders.length || u.sup >= 35) return; u.broken = false; u.mend = foot(u) ? 1 : 0; sim.emit('rallied', { id: u.id, team: u.team, x: u.x, z: u.z }); return; }
+  if (!u.mend) return; const top = UNITS[u.type].hp * F.mend; if (u.hp >= top || u.orders.length && !u.orders[0].auto) { u.mend = 0; return; } if (!u.moving && u.sup < 20) u.hp = Math.min(top, u.hp + top / F.time * DT); }
 
 // ---- shelling
 // Where shells are landing now or will within a second: the whistle is the warning. `left` is how many seconds it goes on.

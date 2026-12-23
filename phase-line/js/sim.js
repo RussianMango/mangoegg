@@ -2,7 +2,7 @@
 // the same seed and orders always give the same battle, and state saves to JSON.
 import { UNITS, WEAPONS, WORKS, GUNS, RULES, COOK, FAULTS, DIFFICULTY, unitKey } from './data.js';
 import { mapOf, BASES, HALF, CELL, N, clamp, lerp, rng } from './map.js';
-import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound, scarred } from './scars.js'; import { fortify, unfit } from './forts.js'; import { garrison, siege, calm } from './base.js'; import { takeCover, flak, clearOn, takeOver } from './drills.js';
+import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound, scarred } from './scars.js'; import { fortify, unfit } from './forts.js'; import { garrison, siege, calm } from './base.js'; import { takeCover, flak, clearOn, takeOver, fallBack, regroup } from './drills.js';
 
 export const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -167,7 +167,7 @@ export class Sim {
       if (t.team === u.team || t.hp <= 0 || t.in) continue; const d = dist(u, t); if (d > 340) continue;
       let clear = null; const see = () => clear ??= this.los(u.x, u.z, eye, t.x, t.z, alt(t) || 1.7);
       const H = RULES.hide, found = this.concealed(t) ? (D.alt ? 0 : D.role === 'recon' ? H.scout : H.near) : Math.max(14, D.vision * this.signature(t)); if (d < found && see()) t.seen = this.tick + 14;
-      if (t.seen <= this.tick || (u.hold && t.id !== focus) || u.broken) continue;
+      if (t.seen <= this.tick || (u.hold && t.id !== focus) || u.broken && u.orders.length) continue;
       u.w.forEach((s, i) => { const w = WEAPONS[s.id]; if (!s.ammo || (alt(t) ? !(w.aa || w.kind === 'small') : w.airOnly) || d > w.range || d < (w.min || 0)) return; if (w.keep && s.ammo <= w.keep && UNITS[t.type].move === 'foot') return;
         if (w.kind !== 'indirect' && w.kind !== 'drone' && !see()) return; if (w.kind === 'indirect' && t.moving && t.speed > 8) return;
         let v = this.value(w, u, t, d); if (v <= 0 && t.id === focus && this.usable(s, t)) v = .001; if (v <= 0) return; if (t.id === focus) v += 100; if (t.id === s.target) v *= 1.25; if (v > best[i]) { best[i] = v; pick[i] = t.id; } });
@@ -204,8 +204,9 @@ export class Sim {
   // ---- harm --------------------------------------------------------------
   // Men below ground level, in a trench or a bunker.
   below(u) { return UNITS[u.type].move === 'foot' && !u.in && (!!this.map.trench[this.map.cell(u.x, u.z)] || this.settled(u) && (u.def?.k === 'trench' || u.def?.k === 'bunker')); }
-  suppress(u, s, stay = false) { const foot = UNITS[u.type].move === 'foot'; u.sup = Math.min(100, u.sup + s * (foot ? 1 - this.cover(u) * .5 : .3));
-    if (u.sup >= 96 && !stay && !u.broken && !UNITS[u.type].fixed && u.hp < UNITS[u.type].hp * .55) { u.broken = true; u.orders = [{ type: 'move', ...BASES[u.team], face: null }]; u.path = null; this.emit('broken', { id: u.id, team: u.team, x: u.x, z: u.z }); } }
+  suppress(u, s, stay = false) { const foot = UNITS[u.type].move === 'foot'; u.sup = Math.min(100, u.sup + s * (foot ? 1 - this.cover(u) * RULES.nerve : .3));
+    if (u.sup >= 96 && !stay && !u.broken && !UNITS[u.type].fixed && u.hp < UNITS[u.type].hp * .55) { u.broken = true; fallBack(this, u); this.emit('broken', { id: u.id, team: u.team, x: u.x, z: u.z }); }
+    else if (u.broken && u.sup >= 96 && !stay && !u.orders.length && this.tick - u.fled > RULES.rally.again) fallBack(this, u); } // found again: on to other cover
   hurt(t, dmg, by) { if (t.hp <= 0) return; if (alt(t) && WEAPONS[this.byId.get(by)?.w[0]?.id]?.kind === 'small') dmg *= .5; t.hp -= dmg;
     if (t.hp <= 0) { t.hp = 0; const D = UNITS[t.type]; if (D.seats) for (const r of this.unload(t, true)) { r.hp = Math.max(1, r.hp * (D.role === 'tank' ? .7 : .5)); r.sup = 80; } /* whoever was aboard crawls out */ if (!D.fixed) { this.teams[t.team].losses++; this.teams[t.team].tickets -= D.cost / 40; } const k = this.byId.get(by); if (k && k.team !== t.team) { k.kills++; this.teams[k.team].kills++; }
       const end = this.ending(t, dmg); this.emit('death', { id: t.id, type: t.type, team: t.team, x: t.x, z: t.z, a: t.a, ta: t.ta, owner: t.owner, k: end }); if (UNITS[t.type].move !== 'foot' && !alt(t)) { this.wrecks.push({ id: t.id, type: t.type, x: t.x, z: t.z, a: t.a, ta: t.ta, k: end, r: UNITS[t.type].radius * .8 }); if (this.wrecks.length > 40) this.wrecks.shift(); } } }
@@ -290,7 +291,7 @@ export class Sim {
         if (u.path && !dir) { dir = Math.atan2(p[1] - u.z, p[0] - u.x); if (reverse) dir += Math.PI;
           const k = this.map.cell(u.x, u.z), sl = (this.map.surface(u.x + Math.cos(u.a) * 3, u.z + Math.sin(u.a) * 3) - this.map.surface(u.x, u.z)) / 3;
           want = alt(u) ? D.speed : D.speed * (this.map.road[k] ? (D.move === 'wheel' ? 1.35 : 1.15) : D.move === 'wheel' ? .75 : 1) * (this.map.forest[k] ? .7 : 1) * clamp(1 - sl * 1.3, .5, 1.1) * (reverse ? .55 : 1);
-          if (foot) want *= u.broken ? 1.2 : o.type === 'assault' ? (u.sup > 75 ? .7 : 1.2) : u.sup > 50 && o.auto !== 'evade' ? .35 : o.auto === 'evade' ? 1.15 : 1; if (last && !foot) want = Math.min(want, 2 + d); } }
+          if (foot) want *= u.broken ? 1.2 : o.type === 'assault' ? (u.sup > 75 ? .7 : 1.2) : u.sup > 50 && o.auto !== 'evade' && o.auto !== 'cover' ? .35 : o.auto === 'evade' ? 1.15 : 1; if (last && !foot) want = Math.min(want, 2 + d); } }
     }
     want *= (u.slow ?? 1) * (u.held > this.tick ? .28 : 1) * (u.fault & 1 ? .45 : 1) * (u.fault & 2 ? .4 : 1); if (foot && u.down > this.tick && !u.broken && o?.auto !== 'evade') want = 0;
     if (foot && u.give > this.tick) { // hurry sideways, still drifting along any route we were on
@@ -322,7 +323,7 @@ export class Sim {
     if (this.winner != null) return; this.hold(); this.tick++; this.budget = 6; if (this.prep != null) return this.muster(); this.giveWay(); if (this.tick % 3 === 0) this.snares(); if (this.tick % 2 === 0) takeCover(this);
     for (const u of this.units) { u.px = u.x; u.pz = u.z; u.pa = u.a; u.pta = u.ta; if (!u.in && (this.tick + u.id) % 5 === 0) { this.senseAndTarget(u); this.react(u); } }
     for (const u of this.units) {
-      if (u.in) { u.sup = Math.max(0, u.sup - 6 * DT); continue; } this.drive(u); this.mend(u); this.tellTale(u); if (UNITS[u.type].move === 'foot') u.dug = u.moving ? 0 : Math.min(1, u.dug + DT / RULES.digTime); u.sup = Math.max(0, u.sup - (this.tick - u.fired > 40 && !u.moving ? 6 : 4) * DT); if (u.broken && u.sup < 35) { u.broken = false; if (role(u) !== 'truck') { u.orders = []; u.path = null; } }
+      if (u.in) { u.sup = Math.max(0, u.sup - 6 * DT); continue; } this.drive(u); this.mend(u); this.tellTale(u); if (UNITS[u.type].move === 'foot') u.dug = u.moving ? 0 : Math.min(1, u.dug + DT / RULES.digTime); u.sup = Math.max(0, u.sup - (this.tick - u.fired > 40 && !u.moving || u.broken && !u.orders.length ? 6 : 4) * DT); if (u.broken || u.mend) regroup(this, u, DT);
       for (const s of u.w) { const w = WEAPONS[s.id]; s.cd -= DT; if (u.down > this.tick && UNITS[u.type].move === 'foot' || u.fault & 4 && s === u.w[0]) continue; if (s.cd > 0 || !s.target || !s.ammo || u.hp <= 0) continue; const t = this.byId.get(s.target); if (!t || t.hp <= 0 || t.in) { s.target = 0; continue; }
         if (w.still && u.moving) continue; const d = dist(u, t); if (d > w.range || d < (w.min || 0)) continue; if (w.turret && Math.abs(angDiff(u.ta, Math.atan2(t.z - u.z, t.x - u.x))) > .1) continue; this.fire(u, s, w, t, d); }
     }

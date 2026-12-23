@@ -2,10 +2,10 @@
 // armour and penetration are mm of steel equivalent.
 import { NATIONS } from './nations.js';
 export const WEAPONS = {
-  rifle:   { name: 'Rifles',        kind: 'small',   range: 95,  reload: 0.9, acc: 0.62, dmg: 3.6, pen: 8,   sup: 5,  ammo: 160 },
-  mg:      { name: 'Machine gunner', kind: 'small',  range: 105, reload: 0.9, acc: 0.6,  dmg: 2.9, pen: 9,   sup: 10, ammo: 200 },
+  rifle:   { name: 'Rifles',        kind: 'small',   range: 95,  reload: 0.9, acc: 0.64, dmg: 4,   pen: 8,   sup: 6,  ammo: 160 },
+  mg:      { name: 'Machine gunner', kind: 'small',  range: 105, reload: 0.9, acc: 0.62, dmg: 3.3, pen: 9,   sup: 11, ammo: 200 },
   // The squad's rocket gunner. The last `keep` rounds are saved for armour, the rest may go at infantry too.
-  law:     { name: 'Rocket launcher', kind: 'rocket', range: 78, reload: 8,   acc: 0.62, dmg: 44,  pen: 330, sup: 16, ammo: 6, speed: 85, still: true, antiArmour: true, keep: 3, he: { dmg: 12, radius: 5 } },
+  law:     { name: 'Rocket launcher', kind: 'rocket', range: 80, reload: 8,   acc: 0.62, dmg: 44,  pen: 330, sup: 16, ammo: 6, speed: 85, still: true, antiArmour: true, keep: 3, he: { dmg: 12, radius: 5 } },
   atgm:    { name: 'Guided missile',kind: 'missile', range: 235, min: 30, reload: 11, acc: 0.86, dmg: 68, pen: 620, sup: 18, ammo: 6, speed: 75, still: true, antiArmour: true },
   coax:    { name: 'Machine gun',   kind: 'small',   range: 105, reload: 0.7, acc: 0.55, dmg: 3.6, pen: 9,   sup: 8,  ammo: 300 },
   ac25:    { name: '25 mm cannon',  kind: 'cannon',  range: 140, aa: true, reload: 1.1, acc: 0.62, dmg: 9,   pen: 48,  sup: 9,  ammo: 90, speed: 260, turret: true },
@@ -32,11 +32,11 @@ export const WEAPONS = {
 
 // armour: [front, side, rear]; seats: how many men can ride
 export const UNITS = {
-  rifle:  { name: 'Rifle squad',    short: 'Rifles', sym: 'inf',  move: 'foot',  cost: 45,  men: 8, hp: 96,  speed: 6,  vision: 135, radius: 3.2, armour: [0,0,0], weapons: ['rifle','mg','law','frag'],
+  rifle:  { name: 'Rifle squad',    short: 'Rifles', sym: 'inf',  move: 'foot',  cost: 45,  men: 8, hp: 112, speed: 6,  vision: 135, radius: 3.2, armour: [0,0,0], weapons: ['rifle','mg','law','frag'],
             hint: 'Holds woods and villages. Its rocket gunner ambushes armour.' },
-  at:     { name: 'Missile team',   short: 'Missile', sym: 'at',  move: 'foot',  cost: 80,  men: 4, hp: 48,  speed: 5.4,vision: 165, radius: 2.6, armour: [0,0,0], weapons: ['atgm','rifle'],
+  at:     { name: 'Missile team',   short: 'Missile', sym: 'at',  move: 'foot',  cost: 80,  men: 4, hp: 56,  speed: 5.4,vision: 165, radius: 2.6, armour: [0,0,0], weapons: ['atgm','rifle'],
             hint: 'Kills tanks at long range. Must stand still to fire.' },
-  drone:  { name: 'Drone team',     short: 'Drones', sym: 'drone', move: 'foot', cost: 95, men: 3, hp: 36, speed: 5.4, vision: 110, radius: 2.4, armour: [0,0,0], weapons: ['fpv','rifle'],
+  drone:  { name: 'Drone team',     short: 'Drones', sym: 'drone', move: 'foot', cost: 95, men: 3, hp: 42, speed: 5.4, vision: 110, radius: 2.4, armour: [0,0,0], weapons: ['fpv','rifle'],
             hint: 'Flies attack drones over cover at anything your side can see.' },
   uav:    { name: 'Spotter drone',  short: 'Spotter', sym: 'uav', move: 'air', alt: 30, cost: 45, hp: 9, speed: 17, vision: 205, radius: 1.6, turn: 3, armour: [0,0,0], weapons: [],
             hint: 'Hovers over the front and finds targets for drones and artillery.' },
@@ -74,6 +74,9 @@ export const RULES = {
   start: ['tank', 'ifv', 'recon', 'rifle', 'rifle', 'rifle', 'rifle', 'at', 'truck'],
   giveWay: { side: 7.5, ahead: 9, seconds: 1.9, wait: 2 }, // how far infantry clear a vehicle's path, how early, and how long before they return
   react: { leash: 100, help: 55, retreat: 38 }, // how far units chase an attacker, how near friends must be to join in, how far they fall back
+  // Units that break: how far men, vehicles and helicopters look for cover, how much distance counts against a place, how near the enemy is too near,
+  // ticks before they may move on or give up, and how much of its strength a squad gets back by regrouping, over how many seconds.
+  rally: { men: 68, reach: 92, air: 150, far: 75, clear: 45, again: 60, limit: 260, mend: .6, time: 45 },
   hide: { seconds: 18, linger: 60, near: 15, scout: 34, aim: 1.2, shock: 1.5 }, // firing time that gives a hidden unit away, ticks a shot counts for, how close it is found on foot and by scouts, ambush bonus
   build: { reach: 60, max: 36 },
   prep: { margin: 16, quick: 3, grind: .22 }, // setting up before an invasion: how far behind the line you must stay, how much faster everyone works, and what the attack costs the enemy each second
@@ -84,7 +87,7 @@ export const RULES = {
   dugIn: { near: 3, splash: .4, last: .25 },
   homeRate: 2.2, // the main base repairs and rearms this many times faster than a supply truck
   zoneSupply: 2, // a zone you hold repairs and rearms like a supply truck, this many times slower
-  digTime: 14, supplyRadius: 42, baseRadius: 62,
+  digTime: 11, nerve: .62, supplyRadius: 42, baseRadius: 62,
 };
 // Field works. A supply truck within RULES.build.reach is all they need: the material comes off its load.
 // w and d are the footprint in metres, time is seconds of work, hp is how much shelling it stands (none: it cannot be knocked out).

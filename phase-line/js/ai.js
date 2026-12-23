@@ -2,13 +2,13 @@
 import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
 import { BASES } from './map.js'; import { HQ } from './base.js'; import { remember, raid, bounds, huntDrones } from './tactics.js';
 // How many of each the commander likes to have, compared with the others. Infantry carry the line and vehicles back them up.
-const MIX = { rifle: 16, tank: 3.4, ifv: 3, at: 4, recon: 1.1, mortar: 1.4, truck: 1, heli: 1.1, aa: .8, drone: 2.6, uav: .8 };
+const MIX = { rifle: 19, tank: 3.4, ifv: 3, at: 4, recon: 1.1, mortar: 1.4, truck: 1, heli: 1.1, aa: .8, drone: 2.6, uav: .8 };
 const R = u => UNITS[u.type].role;
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function think(sim, team) {
   if (sim.tick % 20 !== team * 10 || sim.winner != null || sim.prep != null) return;
-  const T = sim.teams[team], A = T.ai ??= { job: {}, want: null, target: null }, mine = sim.units.filter(u => u.team === team && !UNITS[u.type].fixed), foes = sim.units.filter(u => u.team !== team && u.seen > sim.tick), base = BASES[team];
+  sim.hold(); const T = sim.teams[team], A = T.ai ??= { job: {}, want: null, target: null }, mine = sim.units.filter(u => u.team === team && !UNITS[u.type].fixed), foes = sim.units.filter(u => u.team !== team && u.seen > sim.tick), base = BASES[team];
   const known = remember(sim, team, A, mine, foes);
   // Shop: buy whatever the force is shortest of, leaning towards answers to what has been seen.
   if (!A.want) { const have = {}; for (const u of [...mine, ...T.queue]) have[R(u)] = (have[R(u)] || 0) + 1; const mix = { ...MIX }; if (foes.some(f => R(f) === 'heli')) mix.aa += 2.5;
