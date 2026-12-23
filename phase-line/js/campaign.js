@@ -59,7 +59,7 @@ export function setup(c, id) {
   const p = PLACES[id], defend = c.held[id] === 0, tier = defend ? PLACES[c.threat?.from]?.tier || 1 : p.tier, T = LENGTH[p.kind] || 340, army = c.army.map(u => [...u]), l = c.land[id] || {}, slow = Math.min(5, c.idle || 0) * .02;
   for (const r of RESERVE) if (army.filter(u => u[0] === r).length < RESERVE.filter(q => q === r).length && army.length < 3) army.push([r, 0]);
   if (perk(c, 'kestrel')) army.push(['heli', 0, 1]); if (defend) for (const r of ['rifle', ...GUARDS[level(c, id, 'garrison')]]) army.push([r, 0, 1]);
-  return { attacker: defend ? 1 : 0, push: defend ? -34 : 34, tickets: [T, defend ? T : Math.round(T * .9)], aid: [1, ((defend ? .67 : .66) + .04 * tier + slow) * (defend && EXPOSED[id] || 1)], points: [RULES.startPoints + (perk(c, 'selin') ? 80 : 0), (RULES.startPoints * (defend ? .45 : .75) + 50 * tier) * (defend && EXPOSED[id] || 1)], forces: [army, foeAt(c, id).map(r => [r, 0])],
+  return { attacker: defend ? 1 : 0, push: defend ? -34 : 34, tickets: [T, defend ? T : Math.round(T * .9)], aid: [1, ((defend ? .79 : .63) + .04 * tier + slow) * (defend && EXPOSED[id] || 1)], points: [RULES.startPoints + (perk(c, 'selin') ? 80 : 0), (RULES.startPoints * (defend ? .45 : .75) + 50 * tier) * (defend && EXPOSED[id] || 1)], forces: [army, foeAt(c, id).map(r => [r, 0])],
     scars: { h: l.h, t: l.t, p: l.p }, wrecks: l.w || [], works: l.k || [], ...(defend && { fort: l.lay || 0, prep: MATERIALS + PER_FORT * level(c, id, 'fort'), grind: RULES.prep.grind }) };
 }
 // After the shooting: survivors, ground, supplies, then the enemy's turn.

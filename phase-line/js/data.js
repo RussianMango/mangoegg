@@ -26,11 +26,13 @@ export const WEAPONS = {
   stinger: { name: 'Anti-air missile', kind: 'missile', range: 250, reload: 11, acc: 0.72, dmg: 30, pen: 60, sup: 20, ammo: 4, speed: 130, aa: true, airOnly: true },
   rbs70:   { name: 'Anti-air missile', kind: 'missile', range: 270, reload: 6.5, acc: 0.82, dmg: 34, pen: 60, sup: 20, ammo: 10, speed: 130, aa: true, airOnly: true, still: true },
   mortar:  { name: '120 mm mortar', kind: 'indirect',range: 330, min: 60, reload: 5, acc: 1, dmg: 0, pen: 30, sup: 26, ammo: 30, speed: 65, still: true, scatter: 13, he: { dmg: 24, radius: 10 } },
+  // Thrown at men behind cover only. Cover is worth little once one lands in the trench.
+  frag:    { name: 'Hand grenades', kind: 'grenade', range: 25, reload: 7, acc: 0.72, dmg: 0, pen: 4, sup: 30, ammo: 6, speed: 13, he: { dmg: 27, radius: 5 } },
 };
 
 // armour: [front, side, rear]; seats: how many men can ride
 export const UNITS = {
-  rifle:  { name: 'Rifle squad',    short: 'Rifles', sym: 'inf',  move: 'foot',  cost: 45,  men: 8, hp: 96,  speed: 6,  vision: 135, radius: 3.2, armour: [0,0,0], weapons: ['rifle','mg','law'],
+  rifle:  { name: 'Rifle squad',    short: 'Rifles', sym: 'inf',  move: 'foot',  cost: 45,  men: 8, hp: 96,  speed: 6,  vision: 135, radius: 3.2, armour: [0,0,0], weapons: ['rifle','mg','law','frag'],
             hint: 'Holds woods and villages. Its rocket gunner ambushes armour.' },
   at:     { name: 'Missile team',   short: 'Missile', sym: 'at',  move: 'foot',  cost: 80,  men: 4, hp: 48,  speed: 5.4,vision: 165, radius: 2.6, armour: [0,0,0], weapons: ['atgm','rifle'],
             hint: 'Kills tanks at long range. Must stand still to fire.' },
@@ -64,6 +66,9 @@ export const RULES = {
   hide: { seconds: 18, linger: 60, near: 15, scout: 34, aim: 1.2, shock: 1.5 }, // firing time that gives a hidden unit away, ticks a shot counts for, how close it is found on foot and by scouts, ambush bonus
   build: { reach: 60, max: 40 },
   prep: { margin: 16, quick: 3, grind: .22 }, // setting up before an invasion: how far behind the line you must stay, how much faster everyone works, and what the attack costs the enemy each second
+  // Squad drills: ticks of warning before shells land, how far along a trench men go on clearing, how much cover is worth within `close` metres, what lying flat adds,
+  // and fire at attack drones: how near, how many ticks to spot one, ticks between bursts, and the chance per burst for a full squad, a vehicle's guns and an anti-air vehicle.
+  drill: { whistle: 10, clear: 42, close: 13, inside: .35, flat: .45, flak: { reach: 58, aa: 115, wake: 4, every: 5, squad: .11, turret: .07, guns: .13 } },
   digTime: 14, supplyRadius: 42, baseRadius: 62,
 };
 // Field works. A supply truck within RULES.build.reach is all they need: the material comes off its load.

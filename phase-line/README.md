@@ -15,6 +15,9 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 - **Damage stays**: ruins, craters, felled trees, wrecks and trenches are still there when you come back, until you pay to rebuild the place.
 - **Towns**: spend supplies on defences, garrisons, markets, barracks, hospitals and workshops. Work takes weeks; End week passes one.
 - **Defending**: the enemy waits while you build and place your squads, until you press Start the battle.
+- **Squad drills**: on both sides, men get down or run clear when shells fall, shoot at incoming attack drones or duck under trees, and throw grenades at enemies in cover.
+- **Storm** (N): infantry run at a trench or house without stopping, clear it and hold it. Pin the defenders with fire first. Vehicles hang back and shoot.
+- **The computer** remembers where it saw you, moves squads from cover to cover, and storms trenches with one group firing while another goes in.
 - **Cover**: units in trees, bushes and houses are hidden until they fire from one spot for about 20 seconds, or an enemy walks right up.
 - **Building**: near a supply truck, build trenches, sandbags, bunkers, tank positions, tank traps, minefields and barbed wire from its load.
 - **Riding**: infantry ride in fighting vehicles, trucks, tanks and transport helicopters, and jump off under fire.
@@ -33,7 +36,8 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 | `js/peer.js`, `lib/` | Direct online play on ordinary websites, through PeerJS |
 | `js/map.js` | Builds a battlefield's ground, roads, houses and cover |
 | `js/sim.js`, `js/path.js` | The battle rules and pathfinding, no graphics |
-| `js/ai.js` | The computer commander |
+| `js/drills.js` | What squads do by themselves: shelling, drones, clearing trenches |
+| `js/ai.js`, `js/tactics.js` | The computer commander, and how it moves and storms |
 | `js/models.js`, `js/world.js`, `js/units.js`, `js/fx.js` | Models, landscape, units, effects |
 | `js/works.js` | Trenches, sandbags, bunkers and other things you build |
 | `js/ruin.js` | Craters, broken houses, felled trees, blood |

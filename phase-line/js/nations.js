@@ -2,7 +2,7 @@
 // Each entry adjusts the shared role in data.js: tag is the short label, w renames or swaps weapons.
 export const NATIONS = {
   usa: { name: 'United States', short: 'USA', camo: 1, paint: '#b39d76', cloth: '#7f7a5c', vest: '#5f5a43', band: null, units: {
-    rifle:  { name: 'Rifle squad', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'M4A1 carbines', mg: 'M249 SAW', law: 'M3E1 Carl Gustaf' } },
+    rifle:  { name: 'Rifle squad', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'M4A1 carbines', mg: 'M249 SAW', law: 'M3E1 Carl Gustaf', frag: 'M67 grenades' } },
     at:     { name: 'Javelin team', tag: 'Javelin', arms: { atgm: 'FGM-148 Javelin', rifle: 'M4A1 carbines' } },
     drone:  { name: 'Switchblade team', tag: 'Switchblade', arms: { fpv: 'Switchblade 600', rifle: 'M4A1 carbines' } },
     recon:  { name: 'M1127 Stryker', tag: 'M1127', look: 'stryker', arms: { hmg: 'M2 .50 cal' } },
@@ -13,7 +13,7 @@ export const NATIONS = {
     heli:   { name: 'AH-64E Apache', tag: 'Apache', look: 'apache', arms: { hellfire: 'AGM-114 Hellfire', chain30: 'M230 chain gun' } },
     uav:    { name: 'RQ-20 Puma', tag: 'Puma', look: 'wing' }, truck: { name: 'M1083 truck', tag: 'M1083', look: 'fmtv' } } },
   canada: { name: 'Canada', short: 'Canada', camo: 1, paint: '#5d6845', cloth: '#5a6640', vest: '#46502f', band: null, units: {
-    rifle:  { name: 'Rifle section', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'C7A2 rifles', mg: 'C9A2', law: 'Carl Gustaf M3' } },
+    rifle:  { name: 'Rifle section', tag: 'Rifles', gunner: 'light', tube: 'gustaf', arms: { rifle: 'C7A2 rifles', mg: 'C9A2', law: 'Carl Gustaf M3', frag: 'C13 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'Spike LR2', rifle: 'C8A3 carbines' } },
     drone:  { name: 'Switchblade team', tag: 'Switchblade', arms: { fpv: 'Switchblade 600', rifle: 'C8A3 carbines' } },
     recon:  { name: 'TAPV', tag: 'TAPV', look: 'tapv', arms: { hmg: 'C16 40 mm launcher' } },
@@ -24,7 +24,7 @@ export const NATIONS = {
     heli:   { name: 'CH-146 Griffon', tag: 'Griffon', look: 'griffon', seats: 8, cost: 240, hp: 56, vision: 205, weapons: ['gau21'], arms: { gau21: 'GAU-21 .50 cal' }, hint: 'Armed scout. Sees far and chews up infantry, but carries no missiles. Lifts one squad.' },
     uav:    { name: 'Raven B', tag: 'Raven', look: 'wing' }, truck: { name: 'MSVS truck', tag: 'MSVS', look: 'msvs' } } },
   nato: { name: 'NATO battlegroup', short: 'NATO', camo: 2, paint: '#5f6b48', cloth: '#6a6c4d', vest: '#50523a', band: null, units: {
-    rifle:  { name: 'Infantry section', tag: 'Rifles', gunner: 'light', tube: 'pzf', arms: { rifle: 'HK416 and G36', mg: 'MG5', law: 'Panzerfaust 3' } },
+    rifle:  { name: 'Infantry section', tag: 'Rifles', gunner: 'light', tube: 'pzf', arms: { rifle: 'HK416 and G36', mg: 'MG5', law: 'Panzerfaust 3', frag: 'DM51 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'MELLS (Spike LR)', rifle: 'G36 rifles' } },
     drone:  { name: 'Loitering drone team', tag: 'Drones', arms: { fpv: 'Switchblade 600', rifle: 'G36 rifles' } },
     recon:  { name: 'Fennek', tag: 'Fennek', look: 'fennek', arms: { hmg: '40 mm GMG' } },
@@ -35,7 +35,7 @@ export const NATIONS = {
     heli:   { name: 'Tiger', tag: 'Tiger', look: 'tiger', arms: { hellfire: 'Hellfire missiles', chain30: 'GIAT 30 mm' } },
     uav:    { name: 'RQ-20 Puma', tag: 'Puma UAV', look: 'wing' }, truck: { name: 'MAN HX60', tag: 'MAN HX', look: 'man' } } },
   poland: { name: 'Poland', short: 'Poland', camo: 2, paint: '#66683f', cloth: '#6b6845', vest: '#4a4a30', band: null, units: {
-    rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'MSBS Grot rifles', mg: 'UKM-2000P', law: 'RPG-7' } },
+    rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'MSBS Grot rifles', mg: 'UKM-2000P', law: 'RPG-7', frag: 'RGZ-89 grenades' } },
     at:     { name: 'Spike team', tag: 'Spike', arms: { atgm: 'Spike LR', rifle: 'MSBS Grot rifles' } },
     drone:  { name: 'Warmate team', tag: 'Warmate', arms: { fpv: 'Warmate drones', rifle: 'MSBS Grot rifles' } },
     recon:  { name: 'BRDM-2M', tag: 'BRDM-2M', look: 'brdm', arms: { hmg: 'WKM-B 12.7 mm' } },
@@ -46,7 +46,7 @@ export const NATIONS = {
     heli:   { name: 'AH-64D Apache', tag: 'Apache', look: 'apache', arms: { hellfire: 'AGM-114 Hellfire', chain30: 'M230 chain gun' } },
     uav:    { name: 'FlyEye', tag: 'FlyEye', look: 'wing' }, truck: { name: 'Jelcz 442', tag: 'Jelcz', look: 'jelcz' } } },
   ukraine: { name: 'Ukraine', short: 'Ukraine', camo: 3, paint: '#6f7752', cloth: '#757a55', vest: '#55593c', band: '#3f8fe0', units: {
-    rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-74 and CZ Bren 2', mg: 'PKM', law: 'RPG-7' } },
+    rifle:  { name: 'Infantry squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-74 and CZ Bren 2', mg: 'PKM', law: 'RPG-7', frag: 'RGD-5 grenades' } },
     at:     { name: 'Stugna-P team', tag: 'Stugna-P', arms: { atgm: 'Stugna-P', rifle: 'AK-74 rifles' } },
     drone:  { name: 'FPV drone team', tag: 'FPV drones', cost: 85, arms: { fpv: 'FPV drones', rifle: 'AK-74 rifles' } },
     recon:  { name: 'Kozak-2M', tag: 'Kozak-2M', look: 'kozak', arms: { hmg: 'M2 .50 cal' } },
@@ -57,7 +57,7 @@ export const NATIONS = {
     heli:   { name: 'Mi-24P', tag: 'Mi-24P', look: 'mi24', seats: 8, hp: 68, speed: 25, arms: { hellfire: 'Shturm missiles', chain30: 'GSh-30-2K' } },
     uav:    { name: 'Mavic 3', tag: 'Mavic 3', look: 'quad' }, truck: { name: 'KrAZ-6322', tag: 'KrAZ', look: 'kraz' } } },
   russia: { name: 'Russia', short: 'Russia', camo: 4, paint: '#56603f', cloth: '#5b6243', vest: '#434a30', band: '#e8e8e4', units: {
-    rifle:  { name: 'Motor rifle squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-12 rifles', mg: 'PKM', law: 'RPG-7V2' } },
+    rifle:  { name: 'Motor rifle squad', tag: 'Rifles', gunner: 'pkm', tube: 'rpg', arms: { rifle: 'AK-12 rifles', mg: 'PKM', law: 'RPG-7V2', frag: 'RGN grenades' } },
     at:     { name: 'Kornet team', tag: 'Kornet', arms: { atgm: '9M133 Kornet', rifle: 'AK-12 rifles' } },
     drone:  { name: 'Lancet team', tag: 'Lancet', arms: { fpv: 'ZALA Lancet', rifle: 'AK-12 rifles' } },
     recon:  { name: 'GAZ Tigr-M', tag: 'Tigr-M', look: 'tigr', arms: { hmg: 'Kord 12.7 mm' } },
