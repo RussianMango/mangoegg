@@ -348,12 +348,14 @@ export class Sim {
     this.teams.forEach((T, t) => { for (const q of T.queue) if (q.at <= this.tick || this.prep != null && q.at - this.tick < 40) { q.done = true; const s = t ? -1 : 1, u = this.spawn(q.type, t, BASES[t].x + (this.rand() - .5) * 60, BASES[t].z + 18 * s, q.owner ?? 0); u.orders = [{ type: 'move', x: BASES[t].x + (this.rand() - .5) * 70, z: BASES[t].z - (15 + this.rand() * 18) * s, face: null }]; this.emit('arrived', { id: u.id, team: t, type: q.type }); }
       T.queue = T.queue.filter(q => !q.done); }); }
   income(t) { return (RULES.baseIncome + RULES.landIncome * this.share(t) + RULES.objIncome * this.objectives.filter(o => o.owner === t).length) * (this.aid?.[t] ?? 1) * (t ? DIFFICULTY[this.difficulty] * this.crewScale : this.crew > 1 ? RULES.coop.income : 1); }
+  // The zone a unit can recover in: held by its side, with no enemy inside.
+  haven(u) { return this.objectives.find(o => o.owner === u.team && !o.contested && dist(o, u) < o.r) || null; }
   resupply() {
     for (const u of this.units) { const D = UNITS[u.type]; if (this.tick - u.fired < 30) continue; const home = dist(u, BASES[u.team]) < RULES.baseRadius;
       if (D.supply) { if (home) { u.supply = Math.min(D.supply, u.supply + 40); u.hp = Math.min(D.hp, u.hp + 2); } continue; }
-      const src = home ? null : this.units.find(t => role(t) === 'truck' && t.team === u.team && t.supply > 0 && !t.moving && dist(t, u) < RULES.supplyRadius); if (!home && !src) continue; let used = 0;
-      for (const s of u.w) { const max = WEAPONS[s.id].ammo; if (s.ammo < max) { const n = Math.min(max - s.ammo, Math.max(1, Math.round(max * .08))); if (max > 10 || this.tick % 40 === 0) { s.ammo += n; if (D.move !== 'foot') u.rearm = this.tick; used += n / max * 60; } } }
-      if (u.hp < D.hp && u.sup < 20) { const n = Math.min(D.hp - u.hp, D.hp * (D.move === 'foot' ? .022 : .04)); u.hp += n; used += n / D.hp * 90; u.repair = this.tick; } if (u.smoke < (D.smoke || 0) && this.tick % 200 === 0) { u.smoke++; used += 5; }
+      const src = home ? null : this.units.find(t => role(t) === 'truck' && t.team === u.team && t.supply > 0 && !t.moving && dist(t, u) < RULES.supplyRadius), slow = home || src ? 1 : alt(u) || !this.haven(u) ? 0 : RULES.zoneSupply; if (!slow || this.tick % (10 * slow)) continue; const mark = this.tick + 10 * (slow - 1); let used = 0;
+      for (const s of u.w) { const max = WEAPONS[s.id].ammo; if (s.ammo < max) { const n = Math.min(max - s.ammo, Math.max(1, Math.round(max * .08))); if (max > 10 || this.tick % (40 * slow) === 0) { s.ammo += n; if (D.move !== 'foot') u.rearm = mark; used += n / max * 60; } } }
+      if (u.hp < D.hp && u.sup < 20) { const n = Math.min(D.hp - u.hp, D.hp * (D.move === 'foot' ? .022 : .04)); u.hp += n; used += n / D.hp * 90; u.repair = mark; } if (u.smoke < (D.smoke || 0) && this.tick % (200 * slow) === 0) { u.smoke++; used += 5; }
       if (src) src.supply = Math.max(0, src.supply - used); }
   }
   // What a side can see, as an 80x80 grid. Used only for drawing the fog.

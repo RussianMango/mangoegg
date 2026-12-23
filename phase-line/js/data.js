@@ -71,6 +71,7 @@ export const RULES = {
   drill: { whistle: 10, clear: 42, close: 13, inside: .35, flat: .45, flak: { reach: 58, aa: 115, wake: 4, every: 5, squad: .11, turret: .07, guns: .13 } },
   // Shelling against men below ground: a shell within `near` metres came in with them, the rest lose all but `splash` of their force to the earth, and `last` of a squad always lives through it.
   dugIn: { near: 3, splash: .4, last: .25 },
+  zoneSupply: 2, // a zone you hold repairs and rearms like a supply truck, this many times slower
   digTime: 14, supplyRadius: 42, baseRadius: 62,
 };
 // Field works. A supply truck within RULES.build.reach is all they need: the material comes off its load.

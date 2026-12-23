@@ -26,11 +26,14 @@ export function think(sim, team) {
   // Fire from someone nobody can see: after a few hits, shell the trees or houses it seems to come from.
   if (gun('barrage', 1)) { const n = {}; for (const u of mine) if (u.hit && !u.hit.remote && sim.tick - u.hit.at < 80) { const b = sim.byId.get(u.hit.by); if (b && !sim.visible(b, team)) (n[b.id] ??= { x: b.x, z: b.z, n: 0 }).n++; } const s = Object.values(n).sort((a, b) => b.n - a.n)[0]; if (s && s.n >= 2 && sim.rand() < .12 && !mine.some(u => D(u, s) < 38)) sim.strike(team, 'barrage', s.x + (sim.rand() - .5) * 24, s.z + (sim.rand() - .5) * 24); }
 
-  const fighters = [], rides = A.rides ??= {};
+  const fighters = [], rides = A.rides ??= {}, rest = A.rest ??= {};
+  // Worn units recover in the nearest quiet zone they hold, or at base if that is closer.
+  const quiet = o => o.owner === team && !o.contested && !foes.some(f => D(f, o) < 80), refuge = u => UNITS[u.type].alt ? null : sim.objectives.filter(o => quiet(o) && D(o, u) < D(u, base)).sort((a, b) => D(a, u) - D(b, u))[0];
   for (const u of mine) { const d = UNITS[u.type], low = u.hp < d.hp * .38 || R(u) !== 'uav' && u.w.some((s, i) => i === 0 && s.ammo < WEAPONS[s.id].ammo * .08);
     if (u.broken || u.in || u.orders[0]?.type === 'mount') continue;
-    if (low && D(u, base) > RULES.baseRadius) { if (A.job[u.id] !== 'home') { A.job[u.id] = 'home'; if (sim.tick - u.fired < 50) sim.popSmoke(team, [u.id]); sim.order(team, [u.id], { type: 'move', x: base.x, z: base.z }); } continue; }
-    if (A.job[u.id] === 'home') { if (u.hp < d.hp * .85) continue; delete A.job[u.id]; }
+    const lost = A.job[u.id] === 'home' && rest[u.id] && !quiet(sim.objectives.find(o => o.id === rest[u.id]));
+    if ((low || lost) && D(u, base) > RULES.baseRadius) { if (A.job[u.id] !== 'home' || lost) { const o = refuge(u), a = u.id * 2.4, to = o ? { x: o.x + Math.cos(a) * o.r * .5, z: o.z + Math.sin(a) * o.r * .5 } : base; A.job[u.id] = 'home'; rest[u.id] = o?.id || 0; if (sim.tick - u.fired < 50) sim.popSmoke(team, [u.id]); sim.order(team, [u.id], { type: 'move', x: to.x, z: to.z }); } continue; }
+    if (A.job[u.id] === 'home') { if (u.hp < d.hp * .85) continue; delete A.job[u.id]; delete rest[u.id]; }
     if (R(u) === 'truck') { if (u.supply < 40) sim.order(team, [u.id], { type: 'move', x: base.x, z: base.z }); else if (!u.orders.length) { const need = mine.filter(m => m.w.length && !m.moving && D(m, base) > 90).sort((a, b) => a.hp / UNITS[a.type].hp - b.hp / UNITS[b.type].hp)[0]; dig(u); if (need && D(need, u) > 34 && !foes.some(f => D(f, need) < 90)) sim.order(team, [u.id], { type: 'move', x: need.x + (base.x - need.x) * .08, z: need.z + (base.z - need.z) * .08 }); } continue; }
     fighters.push(u); }
   // Garrisons: one unit stays on each held objective, infantry preferred.
