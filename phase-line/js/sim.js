@@ -106,11 +106,11 @@ export class Sim {
   fee(k, t = 0) { return t ? GUNS[k].cost : Math.round(GUNS[k].cost * this.guns[0] / 5) * 5; }
   ready(P, k) { return this.prep == null && Object.hasOwn(GUNS, k) && P.points >= this.fee(k, P === this.teams[1] ? 1 : 0) && !(P.strikeCd[k] > 0); }
   strike(team, k, x, z, owner) { const P = this.purse(team, owner); if (!this.ready(P, k)) return false; const S = GUNS[k];
-    P.points -= this.fee(k, team); P.strikeCd[k] = S.cooldown * (team ? 1 : this.guns[1]); this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [] }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
+    P.points -= this.fee(k, team); P.strikeCd[k] = S.cooldown * (team ? 1 : this.guns[1]); this.strikes.push({ team, k, x, z, at: this.tick + S.delay / DT, left: S.shells, fall: [], owner: owner ?? 0 }); this.emit('strike', { team, k, x, z, owner: owner ?? 0 }); return true; }
   // Shells are aimed one at a time and seen falling for a moment before they land.
   shell(q) { const S = GUNS[q.k], done = (S.shells - q.left) / Math.max(1, S.shells - 1), side = q.team ? 1 : -1; let x, z; if (S.scatter) { const a = this.rand() * 6.283, r = S.scatter * Math.sqrt(this.rand()); x = q.x + Math.cos(a) * r; z = q.z + Math.sin(a) * r; } else { x = q.x + (S.screen ? (done * 2 - 1) * S.wide : (this.rand() * 2 - 1) * S.wide); z = q.z + (this.rand() * 2 - 1) * S.deep + side * (S.march || 0) * done; }
     q.left--; q.at += S.over / S.shells / DT; q.fall.push([x, z, this.tick + 6]); this.emit('fall', { x, z, k: q.k, team: q.team }); }
-  burst(q, x, z) { const S = GUNS[q.k]; if (!S.screen) return this.blast(x, z, S, S.pen, 40, 0, -1, .8, true); this.smokes.push({ x, z, r: S.radius, until: this.tick + S.screen / DT }); this.emit('screen', { x, z }); }
+  burst(q, x, z) { const S = GUNS[q.k]; if (!S.screen) return this.blast(x, z, S, S.pen, 40, 0, -1, .8, true, q.k, this.nationOf(q.team, q.owner ?? 0)); this.smokes.push({ x, z, r: S.radius, until: this.tick + S.screen / DT }); this.emit('screen', { x, z }); }
 
   // ---- riding ------------------------------------------------------------
   riders(v) { return UNITS[v.type].seats ? this.units.filter(u => u.in === v.id && u.hp > 0) : []; }
@@ -221,23 +221,23 @@ export class Sim {
     this.alarm(t, by, t.x, t.z);
     const plate = w.top ? UNITS[t.type].armour[1] : this.plate(t, from.x, from.z), roll = w.pen * lerp(.85, 1.15, this.rand());
     const a = Math.atan2(from.z - t.z, from.x - t.x), top = w.top ? 1 : 0;
-    if (roll >= plate) { const dmg = w.dmg * lerp(.8, 1.2, this.rand()); this.emit('hit', { x: t.x, z: t.z, big: w.dmg > 30, id: t.id, a, top }); this.hurt(t, dmg, by); if (dmg > 1) this.cripple(t, Math.min(.5, dmg / UNITS[t.type].hp), from.x, from.z); }
+    if (roll >= plate) { const dmg = w.dmg * lerp(.8, 1.2, this.rand()); this.emit('hit', { x: t.x, z: t.z, big: w.dmg > 30, id: t.id, a, top, k: from.w }); this.hurt(t, dmg, by); if (dmg > 1) this.cripple(t, Math.min(.5, dmg / UNITS[t.type].hp), from.x, from.z); }
     else { this.hurt(t, w.dmg * .02, by); this.emit('bounce', { x: t.x, z: t.z, id: t.id, a, top }); if (w.pen > 200) this.cripple(t, .12, from.x, from.z); } this.suppress(t, w.sup); }
-  blast(x, z, he, pen, sup, by, spare = -1, grip = .8, shell = false) {
+  blast(x, z, he, pen, sup, by, spare = -1, grip = .8, shell = false, k, n) { // k: what went off, n: the army it came from
     for (const t of this.units) { if (t.hp <= 0 || t.in || t.team === spare || alt(t)) continue; const d = Math.hypot(t.x - x, t.z - z), R = he.radius + 3; if (d > R * 1.8) continue; const low = shell && this.below(t); /* nobody climbs out into falling shells */
       this.suppress(t, sup * (1 - d / (R * 1.8)), low); this.alarm(t, by, x, z); if (d > R) continue; const f = 1 - .75 * d / R;
       if (low) { const B = RULES.dugIn; this.hurt(t, Math.min(he.dmg * f * (1 - this.cover(t) * grip) * (d > B.near ? B.splash : 1), Math.max(0, t.hp - UNITS[t.type].hp * B.last)), by); }
       else if (UNITS[t.type].move === 'foot') this.hurt(t, he.dmg * f * (1 - this.cover(t) * grip), by);
       else this.hurt(t, he.dmg * f * this.penChance(pen, UNITS[t.type].armour[2]) * (this.banked(t, x, z) ? .5 : 1), by), d < 5 && he.dmg > 20 && this.cripple(t, .16, x, z); }
     for (const w of this.works) if (w.hp != null) { const d = Math.hypot(w.x - x, w.z - z) - 3; if (d < he.radius) w.hp -= he.dmg * (1 - .7 * Math.max(0, d) / he.radius); } if (this.works.some(w => w.hp <= 0)) this.raze();
-    this.emit('boom', { x, z, r: he.radius }); this.mark(x, z, he.radius);
+    this.emit('boom', { x, z, r: he.radius, k, n }); this.mark(x, z, he.radius);
   }
   // Remembers what a shell has done to the houses and woods.
   mark(x, z, r) { if (wound(this.map, this.scars, x, z, r)) { this.map.harm(this.scars); this.map.works(this.works); } }
   // Mines go off once under each unit that strays in. Wire holds up men, and vehicles roll it flat.
   snares() { let gone = false; for (const w of this.works) { if (w.t < 1 || w.k !== 'mines' && w.k !== 'wire') continue; const W = WORKS[w.k], c = Math.cos(w.a), s = Math.sin(w.a); for (const u of this.units) { if (alt(u) || u.in || u.hp <= 0 || u.team === w.team && w.k === 'mines') continue; const dx = u.x - w.x, dz = u.z - w.z; if (Math.abs(dx) > 16 || Math.abs(dz) > 16) continue; const foot = UNITS[u.type].move === 'foot'; if (Math.abs(dx * c + dz * s) > W.d / 2 + 1 || Math.abs(dz * c - dx * s) > W.w / 2 + 1) continue;
       if (w.k === 'wire') { if (foot) u.held = this.tick + 6; else if (u.moving) { w.hp = 0; gone = true; } continue; }
-      if (!u.moving || u.mine === w.id || !(w.left > 0)) continue; u.mine = w.id; w.left--; u.speed = 0; this.hurt(u, UNITS[u.type].hp * (foot ? .38 : UNITS[u.type].armour[0] > 60 ? .42 : .6), 0); if (!foot) this.cripple(u, 1, u.x + Math.cos(u.a + 1.5 * (u.id % 2 ? 1 : -1)), u.z + Math.sin(u.a + 1.5 * (u.id % 2 ? 1 : -1)), true); this.suppress(u, 60); this.emit('boom', { x: u.x, z: u.z, r: 4.5 }); this.mark(u.x, u.z, 4.5); if (!w.left) { w.hp = 0; gone = true; } } } if (gone) this.raze(); }
+      if (!u.moving || u.mine === w.id || !(w.left > 0)) continue; u.mine = w.id; w.left--; u.speed = 0; this.hurt(u, UNITS[u.type].hp * (foot ? .38 : UNITS[u.type].armour[0] > 60 ? .42 : .6), 0); if (!foot) this.cripple(u, 1, u.x + Math.cos(u.a + 1.5 * (u.id % 2 ? 1 : -1)), u.z + Math.sin(u.a + 1.5 * (u.id % 2 ? 1 : -1)), true); this.suppress(u, 60); this.emit('boom', { x: u.x, z: u.z, r: 4.5, k: 'mine' }); this.mark(u.x, u.z, 4.5); if (!w.left) { w.hp = 0; gone = true; } } } if (gone) this.raze(); }
   fire(u, s, w, t, d) {
     if (UNITS[t.type].seats && w.kind !== 'indirect') { const g = this.riders(t); if (g.length) { t.hit = { at: this.tick, by: u.id, remote: w.kind === 'drone', x: u.x, z: u.z }; this.unload(t, true); } } // shot at: everybody out
     s.ammo--; s.cd = w.reload * lerp(.88, 1.12, this.rand()) * (1 + u.sup / 160); u.fired = this.tick;
@@ -248,12 +248,12 @@ export class Sim {
     const shot = { id: this.nextId++, w: s.id, by: u.id, team: u.team, to: t.id, hit, x: u.x, z: u.z, tx: t.x + Math.cos(ang) * sc, tz: t.z + Math.sin(ang) * sc, t: 0, T: Math.max(.1, d / w.speed) };
     this.shots.push(shot); this.emit('shot', { k: w.kind, id: u.id, to: t.id, hit, w: s.id, sid: shot.id });
   }
-  impact(s) { const w = WEAPONS[s.w], t = this.byId.get(s.to), alive = t && t.hp > 0 && !t.in;
-    if (w.kind === 'indirect') return this.blast(s.tx, s.tz, w.he, w.pen, w.sup, s.by, -1, .8, true);
-    if (w.kind === 'grenade') return this.blast(s.tx, s.tz, w.he, w.pen, w.sup, s.by, s.team, .3);
+  impact(s) { const w = WEAPONS[s.w], n = UNITS[this.byId.get(s.by)?.type]?.nation || this.nations[s.team], t = this.byId.get(s.to), alive = t && t.hp > 0 && !t.in;
+    if (w.kind === 'indirect') return this.blast(s.tx, s.tz, w.he, w.pen, w.sup, s.by, -1, .8, true, s.w, n);
+    if (w.kind === 'grenade') return this.blast(s.tx, s.tz, w.he, w.pen, w.sup, s.by, s.team, .3, false, s.w, n);
     if (w.kind === 'drone' && alive && s.hit && this.concealed(t) && this.rand() < .5) { s.hit = false; s.tx += 9 * (this.rand() - .5) + 5; s.tz += 9 * (this.rand() - .5) + 5; } // lost sight of them under the trees
     const foot = alive && UNITS[t.type].move === 'foot';
-    if (foot && w.he) return this.blast(s.hit ? t.x : s.tx, s.hit ? t.z : s.tz, w.he, 5, w.sup, s.by, s.team);
+    if (foot && w.he) return this.blast(s.hit ? t.x : s.tx, s.hit ? t.z : s.tz, w.he, 5, w.sup, s.by, s.team, .8, false, s.w, n);
     if (s.hit && alive) { if (foot) { this.alarm(t, s.by, s.tx, s.tz); this.hurt(t, w.dmg * .8 * (1 - this.cover(t)), s.by); this.suppress(t, w.sup); this.emit('puff', { x: t.x, z: t.z }); } else this.strikePlate(t, w, s, s.by); }
     else { if (alive) this.suppress(t, w.sup * .4); this.emit('puff', { x: s.tx, z: s.tz }); } }
 
