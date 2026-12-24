@@ -1709,8 +1709,8 @@ function renderPause() {
   } else if (ptab === 'notes') {
     B.innerHTML = `<div class="pnotes">${PATCH_NOTES.map(n => `<section><h4>${esc(n.title)}<span>${esc(n.date)}</span></h4><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   } else if (ptab === 'credits') {
-    B.innerHTML = `<div class="credits"><p><b>Night Owl</b>, a game designed by you and built with Claude.</p><p><b>Nyx and her bedroom:</b> your character and room models.</p>
-      <p><b>Code, levels, enemies and people:</b> written for this game by Claude.</p><p><b>Music and sound:</b> all made live in your browser with the Web Audio API. There are no recordings.</p>
+    B.innerHTML = `<div class="credits"><p><b>Night Owl</b> is a MangoEgg game, made by Mango.</p><p><b>Nyx and her bedroom:</b> character and room models by Mango.</p>
+      <p><b>Music and sound:</b> all made live in your browser with the Web Audio API. There are no recordings.</p>
       <p><b>Built with</b> three.js (MIT licence), and the Pixelify Sans and Inter fonts (SIL Open Font License).</p></div>`;
   }
 }
