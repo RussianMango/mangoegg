@@ -1,8 +1,10 @@
 # MangoEgg
 
-The MangoEgg website and its games, Night Owl and Phase Line, made by RussMango.
+The MangoEgg website and its games, made by RussMango.
 
-- `index.html`: the site. Add devlog entries at the top of the `LOG` list.
+- `index.html`: the home page. `games/` has a page for each game, `site.css` the look of them all, and `img/` their pictures.
+- `updates.js`: every game's updates. Add new ones at the top of the `LOG` list, and they show on the home page and the game's page.
+- Pix Life isn't out yet: its page has screenshots and a "Coming soon" button. Don't link to a playable version.
 - `play/`: Night Owl. Patch notes are in `play/patch-notes.js`.
 - `phase-line/`: Phase Line, a 3D strategy game with online co-op. It has its own README and tests.
 
