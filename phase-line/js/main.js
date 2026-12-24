@@ -229,5 +229,5 @@ async function start(saved) {
     frames++; spent += real; if (spent > 2.5) { const f = spent / frames; if (f > .03 && ratio > .7 && !document.hidden) { ratio = Math.max(.7, ratio * .8); resize = true; } G.fps = 1 / f; frames = spent = 0; } };
   requestAnimationFrame(frame); G.debug = { audio, voices, enter, lobby, get hall() { return hall; }, want, now, get view() { return view; }, get fx() { return fx; }, get works() { return works; }, get world() { return world; }, fight, travel, headquarters, conclude, staff, store, load, pause, deploy, renderer };
 }
-const go = d => start(d).catch(e => { console.error(e); $('loading').hidden = false; $('loading').textContent = 'This game needs WebGL 2, which this browser could not start. ' + e.message; });
-const h = window.claude?.hot; if (h?.ready) h.ready(go); else go(h?.data ?? {});
+const go = async d => { await globalThis.mangoSync?.start('line'); return start(d); }, ready = d => go(d).catch(e => { console.error(e); $('loading').hidden = false; $('loading').textContent = 'This game needs WebGL 2, which this browser could not start. ' + e.message; });
+const h = window.claude?.hot; if (h?.ready) h.ready(ready); else ready(h?.data ?? {});   // signed in: the account's campaign comes first (../account.js)

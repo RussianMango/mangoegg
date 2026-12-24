@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Forum | MangoEgg</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Talk about Night Owl, Phase Line and Pix Life with other MangoEgg players.">
+<link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+</head><body>
+<header><a class="logo" href="../"><img src="../img/logo.svg" width="42" height="38" alt="">MangoEgg</a><a href="../#games">Games</a><a href="../#updates">Updates</a><a href="../dev-room/">Dev room</a><a href="./" aria-current="page">Forum</a><a href="../account/" data-account hidden>Sign in</a></header>
+<main class="forum in">
+<section id="list" hidden>
+<div class="bar"><h1>Forum</h1><button class="btn" type="button" id="new" hidden>New thread</button><a class="btn" id="join" href="../account/#forum" hidden>Sign in to post</a></div>
+<nav id="tabs" aria-label="Game"></nav>
+<ul id="threads"></ul>
+<p class="say" id="listsay" role="status"></p><button class="plain" type="button" id="older" hidden>Show older threads</button>
+<details id="mod" hidden><summary><span>Blocked players</span></summary><ul id="blocked"></ul></details>
+</section>
+<section id="write" hidden>
+<a class="back" href="#">Back to the forum</a><h1>New thread</h1>
+<form id="start"><label>About<select id="game"></select></label><label>Title<input id="title" minlength="3" maxlength="80" autocomplete="off" required></label>
+<label>Message<textarea id="first" rows="7" maxlength="2000" required></textarea><small>Everyone can read this. Be kind, and leave out phone numbers, addresses and real names.</small></label>
+<button class="btn">Post thread</button><p class="say" role="status"></p></form>
+</section>
+<section id="thread" hidden>
+<a class="back" id="backto" href="#">Back to the forum</a><p class="tag" id="tgame"></p><h1 id="ttitle"></h1>
+<button class="plain" type="button" id="earlier" hidden>Show earlier messages</button>
+<ol id="posts"></ol><p class="say" id="threadsay" role="status"></p>
+<form id="reply" hidden><label>Reply<textarea id="body" rows="4" maxlength="2000" required></textarea></label><button class="btn">Post reply</button><p class="say" role="status"></p></form>
+<p id="joinin" hidden><a class="btn" id="joinhere" href="../account/#forum">Sign in to reply</a></p>
+<p id="shut" class="dim" hidden>You’ve been blocked from posting. You can still read the forum and play.</p>
+<button class="plain" type="button" id="kill" hidden>Delete thread</button>
+</section>
+<section id="off" hidden><h1>Forum</h1><p>The forum isn’t open yet.</p></section>
+<dialog id="blockbox" aria-labelledby="bt"><form method="dialog"><h2 id="bt"></h2><p>They can still play and read the forum, but not post. You can undo this from the forum page.</p>
+<label class="tick"><input type="checkbox" id="wipe">Also delete everything they’ve posted</label><p class="say" id="blocksay" role="status"></p>
+<div class="acts"><button class="btn" id="blockgo" type="button">Block</button><button class="plain" value="no">Cancel</button></div></form></dialog>
+</main>
+<footer><span>Made by Mango</span><a href="../">Back to all games</a></footer>
+<script src="../account.js"></script>
+<script>
+(() => {
+  // The sections. A new one also goes in the threads_game line of setup.sql.
+  const GAMES = { owl: 'Night Owl', line: 'Phase Line', pix: 'Pix Life', any: 'Anything else' };
+  const $ = id => document.getElementById(id), A = mangoAccount;
+  let me = null, open = null, posts = [], filter = '', view = 0;   // view: goes up on every move, so a slow answer for an old page is dropped
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const say = (el, text, bad) => { el.textContent = text; el.classList.toggle('bad', !!bad); };
+  const when = t => { const d = new Date(t), mins = (Date.now() - d) / 60000; return mins < 1 ? 'just now' : mins < 60 ? `${Math.floor(mins)} min ago` : d.toLocaleString([], { ...(d.toDateString() !== new Date().toDateString() && { month: 'short', day: 'numeric' }), ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }); };
+  const WRONG = {
+    offline: 'Couldn\u2019t connect. Check your connection and try again.', signed_out: 'You\u2019ve been signed out. Sign in again to post.', blocked: 'You\u2019ve been blocked from posting.',
+    too_fast: 'That\u2019s a lot of messages at once. Wait a minute, then try again.', too_many_threads: 'You\u2019ve started a lot of threads. Wait an hour, or reply in one that\u2019s open.', gone: 'This thread has been deleted.',
+  };
+  const wrong = e => { console.warn(e); return WRONG[e.code] || WRONG[e.message] || 'Something went wrong. Try again in a moment.'; };
+  async function send(form, work) {
+    const b = form.querySelector('.btn'), s = form.querySelector('.say'); b.disabled = true; say(s, 'Posting');
+    try { await work(); say(s, ''); } catch (e) { say(s, wrong(e), true); }
+    b.disabled = false;
+  }
+  // Asks once more on the button itself before deleting.
+  function sure(b, text, work) {
+    b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = text; setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = b.dataset.was; } }, 5000); return; }
+      delete b.dataset.sure; b.disabled = true;
+      try { await work(); } catch (e) { say($('threadsay'), wrong(e), true); }
+      b.disabled = false; b.textContent = b.dataset.was;
+    };
+    b.dataset.was = b.textContent; return b;
+  }
+  async function whoami() { me = null; if (A.session()) try { me = await A.rpc('forum_me'); } catch (e) { console.warn(e); } }
+
+  // ---- the list
+  function row(t) {
+    const li = make('li'), a = make('a', '', t.title), info = make('p', 'dim'); a.href = '#t' + t.id;
+    info.textContent = `${t.author || 'Deleted player'} \u00b7 ${t.posts === 1 ? 'no replies' : t.posts === 2 ? '1 reply' : t.posts - 1 + ' replies'} \u00b7 ${t.posts > 1 ? `last by ${t.last_by} ` : ''}${when(t.last_at)}`;
+    li.append(make('b', 'tag ' + t.game, GAMES[t.game]), a, info); return li;
+  }
+  async function list(before) {
+    const v = view, box = $('threads'); say($('listsay'), before || box.children.length ? '' : 'Loading');
+    let rows; try { rows = await A.rpc('forum_threads', { p_game: filter || null, p_before: before || null }); } catch (e) { if (v === view) say($('listsay'), wrong(e), true); return; }
+    if (v !== view) return;
+    if (!before) box.replaceChildren();
+    box.append(...rows.map(row)); say($('listsay'), box.children.length ? '' : 'No threads yet. Start the first one.');
+    $('older').hidden = rows.length < 30; $('older').onclick = () => list(rows.at(-1).last_at);
+  }
+  async function blocked() {
+    $('mod').hidden = !me?.mod; if (!me?.mod) return;
+    const rows = await A.rpc('forum_blocked').catch(() => []);
+    $('blocked').replaceChildren(...rows.map(r => { const li = make('li', '', r.name), b = make('button', 'plain', 'Unblock'); b.type = 'button'; b.onclick = async () => { b.disabled = true; try { await A.rpc('forum_unblock', { p_name: r.name }); } catch (e) { console.warn(e); } blocked(); }; li.append(b); return li; }));
+    if (!rows.length) $('blocked').append(make('li', 'dim', 'Nobody is blocked.'));
+  }
+
+  // ---- one thread
+  function post(p) {
+    const li = make('li'), head = make('p', 'who'); li.id = 'p' + p.id;
+    head.append(make('b', '', p.author), ...(p.mod ? [make('span', 'badge', 'Moderator')] : []), make('time', '', when(p.at))); li.append(head, make('p', 'body', p.body));
+    const acts = make('div', 'does');
+    if (p.mine || me?.mod) { const b = make('button', 'plain', 'Delete'); b.type = 'button'; acts.append(sure(b, 'Delete for good?', async () => { await A.rpc('forum_delete_post', { p_post: p.id }); await read(); })); }
+    if (me?.mod && !p.mine && !p.mod) { const b = make('button', 'plain', 'Block player'); b.type = 'button'; b.onclick = () => block(p.author); acts.append(b); }
+    if (acts.children.length) li.append(acts); return li;
+  }
+  function draw() { $('posts').replaceChildren(...posts.map(post)); $('earlier').hidden = !posts.length || posts[0].id <= open.first; }
+  // Fetches the newest messages, or the ones before a given one, and fits them in with those already here.
+  async function read(before) {
+    const v = view, id = open.id, t = await A.rpc('forum_read', { p_thread: id, p_before: before || null });
+    if (v !== view) return;
+    if (!t) { $('reply').hidden = $('joinin').hidden = $('kill').hidden = $('earlier').hidden = true; $('ttitle').textContent ||= 'Thread not found'; $('posts').replaceChildren(); posts = []; say($('threadsay'), WRONG.gone); clearInterval(timer); return; }
+    const from = t.posts[0]?.id ?? Infinity, was = posts.map(p => p.id).join();
+    const next = before ? [...t.posts, ...posts] : [...(t.posts.length === 50 ? posts.filter(p => p.id < from) : []), ...t.posts];
+    const fresh = !open.title; open = { id, ...t }; posts = next;
+    $('ttitle').textContent = t.title; $('tgame').textContent = GAMES[t.game]; $('tgame').className = 'tag ' + t.game; $('backto').href = '#' + (filter || ''); document.title = t.title + ' | MangoEgg forum'; say($('threadsay'), '');
+    if (fresh || was !== posts.map(p => p.id).join()) draw(); else $('earlier').hidden = !posts.length || posts[0].id <= open.first;
+  }
+  let timer;
+  addEventListener('visibilitychange', () => { if (!document.hidden && open) read().catch(() => {}); });
+  function block(name) {
+    $('bt').textContent = `Block ${name}?`; $('wipe').checked = false; say($('blocksay'), ''); $('blockbox').showModal();
+    $('blockgo').onclick = async () => { $('blockgo').disabled = true; try { await A.rpc('forum_block', { p_name: name, p_wipe: $('wipe').checked }); $('blockbox').close(); say($('threadsay'), `${name} is blocked.`); if ($('wipe').checked) { await read(); if (posts.length) say($('threadsay'), `${name} is blocked.`); } } catch (e) { say($('blocksay'), wrong(e), true); } $('blockgo').disabled = false; };
+  }
+
+  // ---- moving around: # the list, #owl one game, #new, #t12 a thread
+  async function go() {
+    const h = location.hash.slice(1), t = /^t(\d+)$/.exec(h), v = ++view; clearInterval(timer); open = null; posts = [];
+    if (h === 'new' && !A.session()) return location.replace('../account/#forum');
+    for (const [id, on] of [['list', !t && h !== 'new'], ['write', h === 'new'], ['thread', !!t]]) $(id).hidden = !on;
+    document.title = 'Forum | MangoEgg'; scrollTo(0, 0);
+    const can = !!A.session() && !me?.blocked;
+    if (t) {
+      open = { id: +t[1] }; $('ttitle').textContent = $('tgame').textContent = ''; $('posts').replaceChildren(); $('earlier').hidden = true;
+      $('reply').hidden = !can; $('joinin').hidden = !!A.session(); $('joinhere').href = '../account/#forum-' + open.id; $('shut').hidden = !me?.blocked; $('kill').hidden = !me?.mod; say($('threadsay'), 'Loading');
+      try { await read(); } catch (e) { if (v === view) say($('threadsay'), wrong(e), true); }
+      if (v === view && open?.title) timer = setInterval(() => { if (!document.hidden && !document.querySelector('#posts [data-sure]')) read().catch(() => {}); }, 15000);
+    } else if (h === 'new') { $('game').value = filter || 'any'; $('title').focus(); }
+    else {
+      const was = filter; filter = GAMES[h] ? h : ''; if (was !== filter) $('threads').replaceChildren();
+      $('new').hidden = !can; $('join').hidden = !!A.session();
+      for (const a of $('tabs').children) a.getAttribute('href') === '#' + filter ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+      list(); blocked();
+    }
+  }
+  for (const [k, name] of [['', 'All'], ...Object.entries(GAMES)]) { const a = make('a', '', name); a.href = '#' + k; $('tabs').append(a); if (k) { const o = make('option', '', name); o.value = k; $('game').append(o); } }
+  $('new').onclick = () => { location.hash = 'new'; };
+  $('earlier').onclick = async () => { const b = $('earlier'); b.disabled = true; try { await read(posts[0].id); } catch (e) { say($('threadsay'), wrong(e), true); } b.disabled = false; };
+  $('start').onsubmit = e => { e.preventDefault(); send(e.target, async () => { const id = await A.rpc('forum_start', { p_game: $('game').value, p_title: $('title').value, p_body: $('first').value }); e.target.reset(); location.replace('#t' + id); }); };
+  $('reply').onsubmit = e => { e.preventDefault(); send(e.target, async () => { const id = await A.rpc('forum_reply', { p_thread: open.id, p_body: $('body').value }); e.target.reset(); await read(); $('p' + id)?.scrollIntoView({ block: 'nearest' }); }); };
+  sure($('kill'), 'Delete the whole thread?', async () => { await A.rpc('forum_delete_thread', { p_thread: open.id }); location.replace('#' + filter); });
+  if (!A.on) $('off').hidden = false;
+  else { addEventListener('hashchange', go); whoami().then(go); }
+})();
+</script>
+</body></html>

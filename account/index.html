@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Account | MangoEgg</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Sign in to MangoEgg to keep your progress in every game.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+</head><body>
+<header><a class="logo" href="../"><img src="../img/logo.svg" width="42" height="38" alt="">MangoEgg</a><a href="../#games">Games</a><a href="../#updates">Updates</a><a href="../dev-room/">Dev room</a><a href="../forum/">Forum</a><a href="./" data-account aria-current="page" hidden>Sign in</a></header>
+<main class="acct in">
+<section id="off" hidden><h1>Accounts</h1><p>Accounts aren’t open yet. Your progress is saved in this browser, so you can play as usual.</p></section>
+<section id="intro" hidden><h1>Keep your progress</h1><p>With an account, your saves in Night Owl and Phase Line follow you to any browser, on computer or phone. You can post in the <a href="../forum/">forum</a> too.</p><p class="dim" style="margin-top:14px">You can still play without one. Progress already in this browser is added when you create your account.</p></section>
+<section id="door" hidden>
+<div class="tabs"><button type="button" id="tabin" aria-pressed="true">Sign in</button><button type="button" id="tabnew" aria-pressed="false">Create account</button></div>
+<form id="form">
+<label id="namebox" hidden>Player name<input id="name" name="nickname" autocomplete="nickname" autocapitalize="off" spellcheck="false" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="Letters, numbers and _ only"><small>3 to 20 letters, numbers or _. Other players will see it in the forum, so don’t use your real name.</small></label>
+<label>Email<input id="email" name="email" type="email" autocomplete="username" required></label>
+<label id="passbox">Password<input id="pass" name="password" type="password" autocomplete="current-password" required><small id="passtip" hidden></small></label>
+<button class="btn" id="go">Sign in</button>
+<button class="plain" type="button" id="forgot" hidden>Forgot your password?</button>
+<p class="say" id="say" role="status"></p>
+</form></section>
+<section id="me" hidden><h1 id="hello"></h1><p class="dim">Signed in. Your progress is saved while you play.</p><p class="say" id="note" role="status" style="margin-top:14px"></p><button class="btn" type="button" id="out" style="margin-top:10px">Sign out</button></section>
+<section id="stuff" hidden><h2 style="margin-bottom:14px">Your saves</h2><dl id="saves"></dl>
+<div style="margin-top:36px"><details id="newpass"><summary><span>Change password</span></summary><form id="passform"><label>New password<input id="pass2" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters</small></label><button class="btn">Save password</button><p class="say" id="say2" role="status"></p></form></details>
+<details><summary><span>Delete account</span></summary><form id="gone"><p>This deletes your account, every save in it and everything you’ve posted in the forum, for good. Saves in this browser stay.</p><label>Type your player name to confirm<input id="sure" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="btn">Delete my account</button><p class="say" id="say3" role="status"></p></form></details></div></section>
+</main>
+<footer><span>Made by Mango</span><a href="../">Back to all games</a></footer>
+<script src="../account.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), A = mangoAccount;
+  let making = false, asking = false;   // asking: only the email, for a reset link
+  const say = (id, text, bad) => { $(id).textContent = text; $(id).classList.toggle('bad', !!bad); };
+  const WRONG = {
+    offline: 'Couldn\u2019t connect. Check your connection and try again.', signed_out: 'You\u2019ve been signed out. Sign in again.',
+    invalid_credentials: 'That email and password don\u2019t match.', email_not_confirmed: 'Open the link in the email we sent you, then sign in.',
+    user_already_exists: 'There\u2019s already an account with that email. Sign in instead.', email_exists: 'There\u2019s already an account with that email. Sign in instead.',
+    name_taken: 'That player name is taken. Try another.', weak_password: 'That password is too easy to guess. Try a longer one.', same_password: 'That\u2019s already your password.',
+    email_address_invalid: 'That email address doesn\u2019t look right.', signup_disabled: 'New accounts are closed right now.',
+    over_request_rate_limit: 'Too many tries. Wait a few minutes.', over_email_send_rate_limit: 'Too many emails sent. Try again in an hour.',
+    reauthentication_needed: 'Sign out and in again, then change your password.',
+  };
+  const wrong = e => { console.warn(e); return WRONG[e.code] || 'Something went wrong. Try again in a moment.'; };
+  async function busy(form, id, wait, work) {
+    const b = form.querySelector('.btn'); b.disabled = true; say(id, wait);
+    try { await work(); } catch (e) { if (e.code === 'signed_out') show(); say(e.code === 'signed_out' ? 'say' : id, wrong(e), true); }
+    b.disabled = false;
+  }
+  function mode(m) {
+    making = m === 'new'; asking = m === 'forgot';
+    $('tabin').setAttribute('aria-pressed', !making); $('tabnew').setAttribute('aria-pressed', making);
+    $('namebox').hidden = !making; $('name').required = making;
+    $('passbox').hidden = asking; $('pass').required = !asking; $('passtip').hidden = !making;
+    $('passtip').textContent = 'At least 8 characters.' + (A.emails ? '' : ' Keep it somewhere safe: we can\u2019t email you a new one yet.');
+    $('pass').autocomplete = making ? 'new-password' : 'current-password'; if (making) $('pass').minLength = 8; else $('pass').removeAttribute('minlength');
+    $('forgot').hidden = !A.emails || making || asking;
+    $('go').textContent = making ? 'Create account' : asking ? 'Email me a link' : 'Sign in'; say('say', '');
+  }
+  async function saves() {
+    const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    let rows; try { rows = await A.saves(); } catch (e) { if (e.code === 'signed_out') { show(); say('say', wrong(e), true); } else $('saves').textContent = wrong(e); return; }
+    const waiting = A.waiting();
+    $('saves').replaceChildren(...Object.entries(A.groups).filter(([slot]) => rows.some(r => r.slot === slot) || waiting.includes(slot)).map(([slot, g]) => {
+      const row = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'), r = rows.find(r => r.slot === slot);
+      a.textContent = g.name; b.textContent = waiting.includes(slot) ? 'Start the game to update' : when(r.saved_at); row.append(a, b); return row;
+    }));
+    if (!$('saves').children.length) $('saves').textContent = 'Nothing yet. Play a game and it shows up here.';
+  }
+  function show() {
+    const s = A.session();
+    $('off').hidden = A.on; $('intro').hidden = $('door').hidden = !A.on || !!s; $('me').hidden = $('stuff').hidden = !s;
+    if (s) { $('hello').textContent = s.name; saves(); }
+  }
+  $('tabin').onclick = () => mode('in'); $('tabnew').onclick = () => mode('new'); $('forgot').onclick = () => mode('forgot');
+  $('form').onsubmit = e => {
+    e.preventDefault();
+    const email = $('email').value.trim(), pass = $('pass').value;
+    busy(e.target, 'say', making ? 'Creating your account' : asking ? 'Sending' : 'Signing in', async () => {
+      if (asking) { await A.forgot(email); return say('say', 'If there\u2019s an account with that email, a link is on its way.'); }
+      if (making && !await A.create($('name').value.trim(), email, pass)) { mode('in'); $('pass').value = ''; return say('say', 'Almost done. Open the link in the email we sent you.'); }
+      if (!making) await A.signIn(email, pass);
+      e.target.reset(); say('say', ''); say('note', ''); show();
+      const from = /^#forum(?:-(\d+))?$/.exec(location.hash); if (from) location.replace('../forum/' + (from[1] ? '#t' + from[1] : ''));   // back to where they were reading
+    });
+  };
+  $('out').onclick = async () => {
+    $('out').disabled = true; say('note', 'Saving and signing out');
+    const left = await A.signOut(); $('out').disabled = false; mode('in'); show();
+    say('say', left.length ? `Signed out. ${left.join(' and ')} couldn\u2019t be added to your account, so it\u2019s still in this browser.` : 'Signed out. Your saves are in your account.');
+  };
+  $('passform').onsubmit = e => { e.preventDefault(); busy(e.target, 'say2', 'Saving', async () => { await A.password($('pass2').value); e.target.reset(); say('say2', 'Password changed.'); }); };
+  $('gone').onsubmit = e => {
+    e.preventDefault();
+    if ($('sure').value.trim().toLowerCase() !== A.session()?.name.toLowerCase()) return say('say3', 'That isn\u2019t your player name.', true);
+    busy(e.target, 'say3', 'Deleting', async () => { await A.remove(); e.target.reset(); mode('in'); show(); say('say', 'Your account is deleted.'); });
+  };
+  mode('in');
+  if (A.on && location.hash.includes('access_token=')) A.fromLink().then(type => { show(); if (type === 'recovery') { $('newpass').open = true; $('pass2').focus(); } }, e => { show(); say('say', wrong(e), true); });
+  else { show(); if (A.on && location.hash.includes('error=')) say('say', 'That link has expired. Ask for a new one.', true); }
+})();
+</script>
+</body></html>
