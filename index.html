@@ -17,6 +17,7 @@ p{margin:0;max-width:62ch}a{color:var(--cyan)}img{max-width:100%}
 .band{padding-block:clamp(48px,7vw,88px)}
 nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding-block:14px}
 nav a{color:var(--ink);text-decoration:none;min-height:44px;display:flex;align-items:center}nav a:hover{text-decoration:underline}
+nav .egg{gap:8px;font-size:15px;padding-inline:14px;background:var(--mid);border:1px solid #b98cff;border-radius:22px}nav .egg:hover{background:var(--bg)}
 .logo{font-size:28px;margin-right:auto;gap:10px}.by{color:var(--dim);margin-top:10px}
 header{background:var(--sky);position:relative;overflow:hidden}
 header>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -42,13 +43,15 @@ dt{font-weight:600}dd{margin:0;text-align:right;color:var(--dim)}
 .notes time{color:var(--cyan);font-size:15px}.notes ul{margin:0;padding-left:20px}.notes li{margin-bottom:6px}
 footer{background:var(--sky)}footer .in{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between;padding-block:44px}
 footer h2{margin:0}
-@media(max-width:700px){#moon{transform:translate(345px,435px) scale(.3)}nav{gap:0 18px}.logo{flex-basis:100%}.three,.notes,dl{grid-template-columns:minmax(0,1fr)}
+@media(max-width:940px){nav::before{content:"";order:1;flex-basis:100%}nav a{order:2}nav .logo,nav .egg{order:0}}
+@media(max-width:700px){#moon{transform:translate(345px,435px) scale(.3)}nav{gap:0 18px}nav .egg{padding-inline:11px;font-size:14px}.three,.notes,dl{grid-template-columns:minmax(0,1fr)}
 .hero{grid-template-columns:minmax(0,1fr);padding-top:16px;gap:28px}.nyx{height:380px}.rage .in{grid-template-columns:minmax(0,1fr);gap:0}.rage .pic{order:2;height:320px}.rage .pic img{width:240px}.rage .txt{padding-block:48px 16px}.front .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){nav{column-gap:12px}nav .logo{font-size:25px}nav .egg{padding-inline:9px}.egg svg{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
 <header>
 <svg id="city" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
-<div class="in"><nav><a class="logo" href="#top" id="top"><svg width="46" height="42" viewBox="0 0 44 40" aria-hidden="true"><g stroke="#fff6e6" stroke-width="1.6" stroke-linejoin="round"><path d="M33 10c4 4 3 8 6 13 4 8-1 15-9 15s-13-7-10-15c2-5 4-9 6-13z" fill="#7a35c9"/><path d="M29 9l1-6 4 1-1 5c4 0 6 3 6 6l-5-2-3 4-3-4-5 1c0-3 2-5 6-5z" fill="#4fae4a"/><path d="M12 14c8-1 13 5 12 13-1 7-6 11-12 11C5 38 1 33 2 26c1-7 4-11 10-12z" fill="#ffa62b"/><path d="M12 14c0-6 5-9 11-8 0 6-5 9-11 8z" fill="#4fae4a"/></g><path d="M6 27c0-4 2-7 5-8" fill="none" stroke="#ffd98a" stroke-width="2.2" stroke-linecap="round"/><path d="M35 23c2 3 2 6 1 9" fill="none" stroke="#b98cff" stroke-width="2.2" stroke-linecap="round"/></svg>MangoEgg</a><a href="#game">The game</a><a href="#phase-line">Phase Line</a><a href="#controls">Controls</a><a href="#devlog">Devlog</a><a href="dev-room/">Dev room</a></nav>
+<div class="in"><nav><a class="logo" href="#top" id="top"><svg width="46" height="42" viewBox="0 0 44 40" aria-hidden="true"><g stroke="#fff6e6" stroke-width="1.6" stroke-linejoin="round"><path d="M33 10c4 4 3 8 6 13 4 8-1 15-9 15s-13-7-10-15c2-5 4-9 6-13z" fill="#7a35c9"/><path d="M29 9l1-6 4 1-1 5c4 0 6 3 6 6l-5-2-3 4-3-4-5 1c0-3 2-5 6-5z" fill="#4fae4a"/><path d="M12 14c8-1 13 5 12 13-1 7-6 11-12 11C5 38 1 33 2 26c1-7 4-11 10-12z" fill="#ffa62b"/><path d="M12 14c0-6 5-9 11-8 0 6-5 9-11 8z" fill="#4fae4a"/></g><path d="M6 27c0-4 2-7 5-8" fill="none" stroke="#ffd98a" stroke-width="2.2" stroke-linecap="round"/><path d="M35 23c2 3 2 6 1 9" fill="none" stroke="#b98cff" stroke-width="2.2" stroke-linecap="round"/></svg>MangoEgg</a><a href="#game">The game</a><a href="#phase-line">Phase Line</a><a href="#controls">Controls</a><a href="#devlog">Devlog</a><a href="dev-room/">Dev room</a><a class="egg" href="https://russianeggplant.github.io/" target="_blank" rel="noopener"><svg width="17" height="26" viewBox="23 1 18 38" aria-hidden="true"><g stroke="#fff6e6" stroke-width="1.8" stroke-linejoin="round"><path d="M33 10c4 4 3 8 6 13 4 8-1 15-9 15s-13-7-10-15c2-5 4-9 6-13z" fill="#7a35c9"/><path d="M29 9l1-6 4 1-1 5c4 0 6 3 6 6l-5-2-3 4-3-4-5 1c0-3 2-5 6-5z" fill="#4fae4a"/></g></svg>Egg's games</a></nav>
 <div class="hero"><div><h1>Night Owl</h1><p>Fight drones and robots through a neon city, grab the chips they drop, then slip home to rest, upgrade and change your look.</p>
 <div class="get"><a class="play" href="play/">Play now</a><a class="play alt" href="download/NightOwl.exe" download>Download for Windows</a></div><small>Made by RussMango. Play in your browser on computer or phone, or get the Windows app (27 MB), which works offline and updates itself.</small></div>
 <div class="nyx"><img src="hero.png" alt="Nyx, the hero, in a cropped black jacket and cargo pants with purple straps"></div></div></div>
