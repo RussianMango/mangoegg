@@ -21,6 +21,8 @@ import { PATCH_NOTES } from './patch-notes.js';
 import { createAudio, loadSettings, saveSettings } from './audio.js';
 import { loading } from './loading.js';
 
+await globalThis.mangoSync?.start('owl');   // signed in: fetch the account's saves before reading any (../account.js)
+
 {
 const PLAYER_NAME = 'Nyx';
 const SAVE_KEY = 'night-owl-save-v2';
