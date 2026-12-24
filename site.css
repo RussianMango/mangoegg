@@ -61,6 +61,20 @@ footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding-block
 .plain{min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer;text-align:left}
 .tabs{display:flex;gap:28px;margin-bottom:24px}.tabs button{min-height:44px;padding:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--dim);font:700 26px/1.2 var(--head);cursor:pointer}.tabs [aria-pressed=true]{color:var(--ink);border-color:#ff5cae}
 .say{min-height:26px}.say.bad{color:#ffb3c4}.acct summary{font-weight:600}.acct details form{padding:8px 0 24px}
+/* the forum */
+.forum{padding-block:40px 80px;min-height:62vh}.forum>section{max-width:860px;margin-inline:auto}.forum .dim{color:var(--dim)}
+.forum h1{font-size:clamp(38px,5vw,56px);line-height:1.05;overflow-wrap:anywhere}.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.forum .btn{cursor:pointer}.forum .btn:disabled{opacity:.6;cursor:default}
+#tabs{display:flex;flex-wrap:wrap;gap:0 24px;margin-bottom:12px}#tabs a,.back{display:inline-flex;align-items:center;min-height:44px;font-weight:600}#tabs a{text-decoration:none;color:var(--dim)}#tabs [aria-current]{color:var(--ink);box-shadow:inset 0 -3px #ff5cae}
+.tag{font-weight:600;font-size:15px;color:var(--dim)}.tag.owl{color:#ff8cc6}.tag.line{color:#f2c465}.tag.pix{color:#ffb48f}
+#threads li{position:relative;padding:16px 0;border-top:1px solid var(--line)}#threads b{display:block}#threads a{display:block;padding:2px 0;font-weight:600;font-size:20px;text-decoration:none;overflow-wrap:anywhere}#threads a::after{content:"";position:absolute;inset:0}#threads li:hover a{text-decoration:underline}#threads p{font-size:15px}
+#mod{margin-top:40px}#blocked{list-style:none;padding:0}#blocked li{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+#posts{margin:20px 0 0;padding:0;list-style:none}#posts li{padding:18px 0;border-top:1px solid var(--line)}.who{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.badge{font-size:15px;font-weight:600;color:#ffd98a}
+.body{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}.does{display:flex;gap:24px}.does .plain{font-size:15px;color:var(--dim)}
+.forum form{display:grid;gap:16px;margin-top:20px}.forum label{display:grid;gap:6px;font-weight:600}.forum small{font-weight:400;font-size:15px;color:var(--dim)}.forum form .btn{justify-self:start}
+.forum input:not([type=checkbox]),.forum textarea,.forum select{width:100%;min-height:52px;padding:10px 14px;font:inherit;font-weight:400;color:var(--ink);background:#2d1163;border:2px solid #8a68c4;border-radius:4px;resize:vertical}
+#joinin,#shut{margin-top:20px}#kill{margin-top:32px}
+.forum dialog{width:min(480px,calc(100vw - 32px));padding:28px;border:0;border-radius:6px;background:var(--band);color:var(--ink)}.forum dialog::backdrop{background:#120725d0}.forum dialog form{margin:0}.forum .tick{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400}.tick input{width:22px;height:22px;accent-color:#ff5cae}
 @media(max-width:760px){header{gap:4px 16px}header a{font-size:15px}header::before{content:"";order:1;flex-basis:100%}header a{order:2}header .logo,header .egg{order:0}header .egg{padding-inline:12px;font-size:15px}.top{padding-block:20px 40px}.top img{width:150px}.hero>div:first-child{padding-block:40px}.hero .art{height:420px}.hero .nyx{--w:330px;--moon:min(370px,94%)}}
 @media(max-width:380px){header{column-gap:12px}header .logo{font-size:22px;gap:7px}header .logo img{width:34px}header .egg svg{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

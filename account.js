@@ -188,6 +188,8 @@ button:hover{background:#3a1880}button:focus-visible{outline:3px solid #ffd98a;o
       write(SESSION, null); write(SEEN, null); show();
       return left.map(s => GROUPS[s].name);
     },
+    // One of the forum's functions, in forum/setup.sql. Reading works signed out.
+    rpc: (name, body = {}) => (session() ? mine : call)('/rest/v1/rpc/' + name, { body }),
     async saves() { await push(Object.keys(GROUPS)); return mine('/rest/v1/saves?select=slot,saved_at', { method: 'GET' }); },
     waiting: () => Object.keys(GROUPS).filter(changed),
     password: password => mine('/auth/v1/user', { method: 'PUT', body: { password } }),

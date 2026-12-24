@@ -8,10 +8,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site.css">
 </head><body>
-<header><a class="logo" href="../"><img src="../img/logo.svg" width="42" height="38" alt="">MangoEgg</a><a href="../#games">Games</a><a href="../#updates">Updates</a><a href="../dev-room/">Dev room</a><a href="./" data-account aria-current="page" hidden>Sign in</a></header>
+<header><a class="logo" href="../"><img src="../img/logo.svg" width="42" height="38" alt="">MangoEgg</a><a href="../#games">Games</a><a href="../#updates">Updates</a><a href="../dev-room/">Dev room</a><a href="../forum/">Forum</a><a href="./" data-account aria-current="page" hidden>Sign in</a></header>
 <main class="acct in">
 <section id="off" hidden><h1>Accounts</h1><p>Accounts aren’t open yet. Your progress is saved in this browser, so you can play as usual.</p></section>
-<section id="intro" hidden><h1>Keep your progress</h1><p>With an account, your saves in Night Owl and Phase Line follow you to any browser, on computer or phone.</p><p class="dim" style="margin-top:14px">You can still play without one. Progress already in this browser is added when you create your account.</p></section>
+<section id="intro" hidden><h1>Keep your progress</h1><p>With an account, your saves in Night Owl and Phase Line follow you to any browser, on computer or phone. You can post in the <a href="../forum/">forum</a> too.</p><p class="dim" style="margin-top:14px">You can still play without one. Progress already in this browser is added when you create your account.</p></section>
 <section id="door" hidden>
 <div class="tabs"><button type="button" id="tabin" aria-pressed="true">Sign in</button><button type="button" id="tabnew" aria-pressed="false">Create account</button></div>
 <form id="form">
@@ -25,7 +25,7 @@
 <section id="me" hidden><h1 id="hello"></h1><p class="dim">Signed in. Your progress is saved while you play.</p><p class="say" id="note" role="status" style="margin-top:14px"></p><button class="btn" type="button" id="out" style="margin-top:10px">Sign out</button></section>
 <section id="stuff" hidden><h2 style="margin-bottom:14px">Your saves</h2><dl id="saves"></dl>
 <div style="margin-top:36px"><details id="newpass"><summary><span>Change password</span></summary><form id="passform"><label>New password<input id="pass2" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters</small></label><button class="btn">Save password</button><p class="say" id="say2" role="status"></p></form></details>
-<details><summary><span>Delete account</span></summary><form id="gone"><p>This deletes your account and every save in it, for good. Saves in this browser stay.</p><label>Type your player name to confirm<input id="sure" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="btn">Delete my account</button><p class="say" id="say3" role="status"></p></form></details></div></section>
+<details><summary><span>Delete account</span></summary><form id="gone"><p>This deletes your account, every save in it and everything you’ve posted in the forum, for good. Saves in this browser stay.</p><label>Type your player name to confirm<input id="sure" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="btn">Delete my account</button><p class="say" id="say3" role="status"></p></form></details></div></section>
 </main>
 <footer><span>Made by Mango</span><a href="../">Back to all games</a></footer>
 <script src="../account.js"></script>
@@ -83,6 +83,7 @@
       if (making && !await A.create($('name').value.trim(), email, pass)) { mode('in'); $('pass').value = ''; return say('say', 'Almost done. Open the link in the email we sent you.'); }
       if (!making) await A.signIn(email, pass);
       e.target.reset(); say('say', ''); say('note', ''); show();
+      const from = /^#forum(?:-(\d+))?$/.exec(location.hash); if (from) location.replace('../forum/' + (from[1] ? '#t' + from[1] : ''));   // back to where they were reading
     });
   };
   $('out').onclick = async () => {

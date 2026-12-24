@@ -9,6 +9,7 @@ The MangoEgg website and its games, made by RussMango.
 - `phase-line/`: Phase Line, a 3D strategy game with online co-op. It has its own README and tests.
 
 - `account.js` and `account/`: player accounts, in the Supabase project "mangoegg". Every page and game loads `account.js`, which copies each game's saves to the player's account and back. `account/setup.sql` is the whole database. A new game needs its save keys in `GROUPS` in `account.js`, its slots in `setup.sql`, and `mangoSync.start('its name')` before it reads a save. The key in `account.js` is meant to be public; never commit the secret one.
+  - `forum/`: the forum, for signed-in players, with `forum/setup.sql` for its part of the database. Moderators are the players with `is_mod` set in `profiles`; they can delete anything and block people.
   - Supabase's own email service only writes to the project's team, so "Confirm email" is off and there are no reset links. After adding an email service (SMTP) in Supabase, set `EMAILS` to true.
   - The Windows app doesn't have accounts: it only gets the files in `play/`.
 - `dev-room/`: a library of games in progress, behind a password. `room.js` draws the room. `files/` and `lock.json` are encrypted and made by `dev-room/publish.mjs`, so don't edit them. Never commit the password or an unencrypted build.
