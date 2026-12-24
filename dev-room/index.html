@@ -32,17 +32,17 @@ body.in-room{overflow:hidden;background:#1d0f16}
 .busy .box{cursor:default}.busy .box:not(.on){opacity:.5}
 .box progress{position:absolute;left:8%;bottom:6%;width:84%;height:12px;accent-color:var(--cyan)}
 @media(prefers-reduced-motion:reduce){.box{transition:none}}
-</style></head><body>
+</style>
+<script src="room.js"></script></head><body>
 <nav><a href="../">Back to MangoEgg</a></nav>
 <main><form id="door">
 <h1>Dev room</h1>
 <input type="text" name="username" value="dev room" autocomplete="username" hidden>
 <label for="word">Password</label>
 <input id="word" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required autofocus>
-<button id="open">Open</button>
+<button id="open" disabled>Open</button>
 <p id="say" role="status"></p>
 </form></main>
-<script src="room.js"></script>
 <script>
 // The games in files/ are encrypted. The password makes the key, here in the browser, and is never sent anywhere. See publish.mjs.
 (() => {
@@ -121,6 +121,7 @@ body.in-room{overflow:hidden;background:#1d0f16}
     const word = $('word').value.trim();
     settle(await unlock(lock => stretch(word, lock)), true);
   });
+  $('open').disabled = false;   // until here, Enter would only reload the page
   // Reloading the same tab doesn't ask again. Closing it does.
   let kept; try { kept = sessionStorage.getItem(KEPT); } catch {}
   if (kept) unlock(() => bytesOf(kept)).then(r => settle(r, false));
