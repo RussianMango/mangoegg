@@ -17,10 +17,10 @@ export class Voices {
   mind(u) { let m = this.units.get(u.id); if (!m) this.units.set(u.id, m = { hp: u.hp, said: -99, fought: -99, storm: false, man: u.id * 5 % 6 }); return m; }
   talks(u) { return !!UNITS[u.type].men && !!this.banks[nation(u.type)]?.fight; }
   // A line not heard lately, spoken by this squad's own man if he recorded it.
-  line(who, k, man, not = -1) { const L = this.banks[who]?.[k]?.filter(Boolean); if (!L?.length) return null; let best = L; for (const gap of [45, 15, 0]) { best = L.filter(c => this.t - (this.used.get(who + k + c[0].j) ?? -999) >= gap); if (best.length) break; } const all = this.pick(best), some = all.filter(c => c.man !== not), c = some.find(c => c.man === man) || this.pick(some.length ? some : all); this.used.set(who + k + c.j, this.t); return c; }
+  line(who, k, man, not = -1, only = null) { const L = (only == null ? this.banks[who]?.[k] : [this.banks[who]?.[k]?.[only]])?.filter(Boolean); if (!L?.length) return null; let best = L; for (const gap of [45, 15, 0]) { best = L.filter(c => this.t - (this.used.get(who + k + c[0].j) ?? -999) >= gap); if (best.length) break; } const all = this.pick(best), some = all.filter(c => c.man !== not), c = some.find(c => c.man === man) || this.pick(some.length ? some : all); this.used.set(who + k + c.j, this.t); return c; }
   // One man of squad u calls something out. Returns whether he was heard.
-  cry(k, u, { force = false, delay = 0 } = {}) { if (!this.on || !this.talks(u)) return false; const m = this.mind(u), [v, size, again] = TONE[k], hot = force || URGENT.has(k); this.ends = this.ends.filter(e => e > this.t);
-    if (this.ends.length >= 3 || this.t < this.quiet && !hot || this.t - m.said < (hot ? 1.8 : 4) || this.t - (this.last[k] ?? -99) < (force ? 1 : again)) return false; const c = this.line(nation(u.type), k, m.man); if (!c) return false;
+  cry(k, u, { force = false, delay = 0, only = null } = {}) { if (!this.on || !this.talks(u)) return false; const m = this.mind(u), [v, size, again] = TONE[k], hot = force || URGENT.has(k); this.ends = this.ends.filter(e => e > this.t);
+    if (this.ends.length >= 3 || this.t < this.quiet && !hot || this.t - m.said < (hot ? 1.8 : 4) || this.t - (this.last[k] ?? -99) < (force ? 1 : again)) return false; const c = this.line(nation(u.type), k, m.man, -1, only); if (!c) return false;
     this.speak(c, u, v, size, delay); m.said = this.last[k] = this.t; this.quiet = this.t + c.len * .6 + .4 + this.rand() * .9; return true; }
   speak(c, at, v, size, delay = 0) { this.ends.push(this.t + delay + c.len); this.say(c, at.x + (this.rand() - .5) * 4, at.z + (this.rand() - .5) * 4, { v, size, delay }); }
   // Two men talk: a question, and the answer from somebody else.
@@ -33,6 +33,9 @@ export class Voices {
   hear(e, sim, team = 0) { if (!this.on) return; const seen = u => sim.visible(u, team), chance = p => this.rand() < p; switch (e.t) {
     case 'shot': { const u = sim.byId.get(e.id); if (!u || u.in || !this.talks(u)) return; const m = this.mind(u), fresh = this.t - m.fought > 16; m.fought = this.t; if (!seen(u)) return; const t = sim.byId.get(e.to), heavy = t && ['tank', 'ifv'].includes(UNITS[t.type].role); if (fresh && chance(.85) || heavy && chance(.12)) this.cry(heavy ? 'armour' : 'contact', u, { delay: .15 }); break; }
     case 'boom': case 'fall': { const u = this.who(sim, e, e.t === 'fall' ? 48 : 30, seen); if (u && (e.t === 'fall' || e.r > 4) && chance(.6)) this.cry('incoming', u, { delay: .1 }); break; }
+    // The fifth and sixth lines warn of the left and the right, and the ninth covers a rush.
+    case 'flanked': { const u = sim.byId.get(e.id); if (u && seen(u)) this.cry('fight', u, { force: true, delay: .4, only: e.s > 0 ? 6 : 5 }); break; }
+    case 'rush': { const u = sim.byId.get(e.id); if (u && seen(u) && chance(.4)) this.cry(chance(.5) ? 'charge' : 'fight', u, { only: null }); break; }
     case 'broken': { const u = sim.byId.get(e.id); if (u && seen(u)) this.cry('back', u); break; }
     case 'death': { const foe = this.who(sim, e, 110, u => u.team !== e.team && seen(u) && sim.tick - u.fired < 50), pal = this.who(sim, e, 55, u => u.team === e.team && seen(u)); if (UNITS[e.type].move === 'foot') { if (pal && chance(.6)) this.cry('hurt', pal, { delay: .3 }); else if (foe && chance(.3)) this.cry('kill', foe, { delay: .8 }); } else if (foe && chance(.8)) this.cry('kill', foe, { delay: .7 }); break; }
     case 'captured': { const o = sim.objectives.find(o => o.id === e.id), u = o && this.who(sim, o, o.r + 12, u => u.team === e.team && seen(u)); if (u) this.cry('won', u, { delay: .8 }); break; }

@@ -7,7 +7,7 @@ export const flying = s => { const k = clamp(s.t / s.T, 0, 1); return [lerp(s.x,
 const duck = (sim, u, ticks) => { u.down = Math.max(u.down || 0, sim.tick + ticks); };
 
 // Leaves for a safer spot and picks up the old orders, or walks back to the old post, afterwards.
-function dash(sim, u, x, z, def = null) { if (!u.orders.length) u.guard ??= { x: u.x, z: u.z, a: u.a, def: u.def || null }; u.def = null; u.path = null; u.orders = [{ type: 'move', x, z, face: null, auto: 'evade', ...(def && { def }) }, ...u.orders.filter(o => o.auto !== 'evade' && o.auto !== 'return')]; }
+export function dash(sim, u, x, z, def = null) { if (!u.orders.length) u.guard ??= { x: u.x, z: u.z, a: u.a, def: u.def || null }; u.def = null; u.path = null; u.orders = [{ type: 'move', x, z, face: null, auto: 'evade', ...(def && { def }) }, ...u.orders.filter(o => o.auto !== 'evade' && o.auto !== 'return')]; }
 // A clear order to move or storm is obeyed whatever happens. Everything else leaves room for good sense.
 const bound = u => { const o = u.orders[0]; return !!o && (o.auto === 'evade' || ['move', 'reverse', 'assault', 'mount'].includes(o.type) && o.auto !== 'return'); };
 

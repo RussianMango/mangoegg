@@ -1,6 +1,6 @@
 // Computer commander. Plays by the player's rules: same orders, same fog, same shop.
 import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
-import { BASES } from './map.js'; import { HQ } from './base.js'; import { remember, raid, bounds, huntDrones } from './tactics.js';
+import { BASES } from './map.js'; import { HQ } from './base.js'; import { remember, raid, flank, giveGround, stalled, huntDrones } from './tactics.js';
 // How many of each the commander likes to have, compared with the others. Infantry carry the line and vehicles back them up.
 const MIX = { rifle: 19, tank: 3.4, ifv: 3, at: 4, recon: 1.1, mortar: 1.4, truck: 1, heli: 1.1, aa: .8, drone: 2.6, uav: .8 };
 const R = u => UNITS[u.type].role;
@@ -43,22 +43,24 @@ export function think(sim, team) {
   const near = (o, list) => list.filter(u => !taken.has(u.id)).sort((a, b) => D(a, o) + UNITS[a.type].cost * .5 - D(b, o) - UNITS[b.type].cost * .5);
   // The base comes first: whatever is closest turns back when it is attacked.
   const home = { id: 'home', x: base.x, z: base.z, r: HQ.r }, peril = threat(home) + (sim.bases[team].hot ? 200 : 0); if (peril > 60) for (const u of near(home, fighters.filter(u => !['uav', 'mortar'].includes(R(u)))).slice(0, 2 + Math.ceil(peril / 110))) { taken.add(u.id); send(u, home, sim.bases[team].hot ? 'hq' : 'ghq'); }
+  // Ground that has just been lost is worth taking back at once, before the enemy digs in.
+  A.gone ??= {}; A.had ??= {}; for (const o of sim.objectives) { if (A.had[o.id] && o.owner !== team) A.gone[o.id] = sim.tick; A.had[o.id] = o.owner === team; }
   for (const o of sim.objectives) if (o.owner === team) for (const u of near(o, fighters.filter(u => !['heli', 'uav', 'drone', 'mortar'].includes(R(u)))).slice(0, threat(o) > 150 ? 3 : 1)) { taken.add(u.id); send(u, o, 'g' + o.id); }
   // Everyone else forms the main effort, plus a small detachment for undefended ground.
   const open = sim.objectives.filter(o => o.owner !== team);
   let free = fighters.filter(u => !taken.has(u.id)); if (!free.length) return;
-  const score = o => D(o, base) * .8 + threat(o) * .35 + free.reduce((s, u) => s + D(u, o), 0) / free.length + (A.target === o.id ? -70 : 0) + (Math.hypot(o.x, o.z) < 40 ? -30 : 0);
+  const tired = stalled(sim, team, A, A.target), score = o => (tired(o.id) ? 220 : 0) + (sim.tick - (A.gone?.[o.id] ?? -999) < 450 ? -90 : 0) + D(o, base) * .8 + threat(o) * .35 + free.reduce((s, u) => s + D(u, o), 0) / free.length + (A.target === o.id ? -70 : 0) + (Math.hypot(o.x, o.z) < 40 ? -30 : 0);
   open.sort((a, b) => score(a) - score(b));
   // With most of the ground in hand, go for their base. Once started, see it through unless the ground is lost again.
   const held = sim.objectives.filter(o => o.owner === team).length, all = sim.objectives.length; A.storm = fighters.length >= (A.storm ? 4 : 8) && held >= all * (A.storm ? .4 : .6) && held > sim.objectives.filter(o => o.owner === 1 - team).length; if (A.storm || !open.length) open.unshift({ id: 'base', x: BASES[1 - team].x, z: BASES[1 - team].z, r: HQ.r });
   const [main, side] = open; A.target = main.id;
   const split = side && free.length > 4 && threat(side) < 200 ? near(side, free.filter(u => R(u) !== 'tank' && R(u) !== 'mortar')).slice(0, Math.floor(free.length / 3)) : [];
-  const busy = raid(sim, team, A, free, known, main, gun); free = free.filter(u => !busy.has(u.id));
+  const busy = raid(sim, team, A, free, known, main, gun); free = free.filter(u => !busy.has(u.id)); giveGround(sim, team, A, free, known); const round = flank(sim, team, A, free, known); free = free.filter(u => !round.has(u.id) && u.orders[0]?.auto !== 'cover');
   const near2 = fighters.filter(u => D(u, main) < 130).length;
   // Fresh infantry far from the fight ride there in a fighting vehicle, which drops them just short of it.
   for (const v of mine) { if (R(v) !== 'ifv') continue; const cargo = sim.riders(v); if (cargo.length && (D(v, main) < main.r + 45 || foes.some(f => D(f, v) < 120))) sim.dismount(team, [v.id]);
     else if (!cargo.length && !rides[v.id] && D(v, base) < 90 && D(v, main) > 170) { const u = free.find(u => R(u) === 'rifle' && D(u, v) < 45 && !u.orders.some(o => o.type === 'mount')); if (u) { rides[v.id] = sim.tick + 90; sim.order(team, [v.id], { type: 'stop' }); sim.order(team, [u.id], { type: 'mount', target: v.id }); delete A.job[v.id]; delete A.job[u.id]; } } }
-  for (const u of free) { if (u.orders[0]?.type === 'mount' || rides[u.id] > sim.tick && !sim.riders(u).length) continue; const o = split.includes(u) ? side : main; if (bounds(sim, team, A, u, o, known, free)) continue;
+  for (const u of free) { if (u.orders[0]?.type === 'mount' || rides[u.id] > sim.tick && !sim.riders(u).length) continue; const o = split.includes(u) ? side : main;
     // Hold just short of a defended objective until enough friends have caught up.
     if (o === main && threat(o) > 250 && near2 < 4 && D(u, o) > 130) { const k = 125 / D(base, o); send(u, { id: 'r' + o.id, x: o.x + (base.x - o.x) * k, z: o.z + (base.z - o.z) * k, r: 20 }, 'r' + o.id); } else send(u, o, 'a' + o.id); }
 
@@ -71,7 +73,8 @@ export function think(sim, team) {
   function dig(u) { if (u.supply < 200 || u.moving || (A.dug || 0) > sim.tick) return; const o = sim.objectives.find(o => o.owner === team && D(o, u) < RULES.build.reach + o.r && sim.works.filter(w => w.team === team && D(w, o) < o.r + 20).length < 3); if (!o || foes.some(f => D(f, o) < 70)) return; const k = ['trench', 'bunker', 'bags', 'berm'][sim.rand() * 4 | 0], s = Math.sign(BASES[1 - team].z), a = s * Math.PI / 2 + (sim.rand() - .5) * .5; if (sim.build(team, k, o.x + (sim.rand() - .5) * o.r * 1.5, o.z + s * o.r * (.2 + .7 * sim.rand()), a)) A.dug = sim.tick + 450; else A.dug = sim.tick + 40; }
 
   function send(u, o, job) { if (A.job[u.id] === job && (u.orders.length || D(u, o) < o.r + 8 || job[0] === 'g' && A.nest?.[u.id])) return; A.job[u.id] = job;
-    if (job[0] === 'g') { const p = nest(u, o); if (p) { sim.order(team, [u.id], { type: 'amove', x: p[0], z: p[1], face: Math.atan2(BASES[1 - team].z - p[1], (BASES[1 - team].x - p[0]) * .3) }); return; } }
+    // Garrisons in houses and woods lie in wait and hold their fire until the enemy is close.
+    u.lurk = 0; if (job[0] === 'g') { const p = nest(u, o); if (p) { if (R(u) === 'rifle' && 'bf'.includes(A.nest[u.id][0])) u.lurk = RULES.fight.lurk; sim.order(team, [u.id], { type: 'amove', x: p[0], z: p[1], face: Math.atan2(BASES[1 - team].z - p[1], (BASES[1 - team].x - p[0]) * .3) }); return; } }
     let r = o.r * .7 * Math.sqrt(sim.rand()), a = sim.rand() * 6.283, x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; if (R(u) === 'mortar' || R(u) === 'drone' || R(u) === 'uav') { const k = Math.min(.8, (R(u) === 'uav' ? 45 : 110) / D(base, o)); x = o.x + (base.x - o.x) * k + Math.cos(a) * 12; z = o.z + (base.z - o.z) * k + Math.sin(a) * 12; }
     sim.order(team, [u.id], { type: 'amove', x, z }); }
 }

@@ -1,8 +1,8 @@
-// How the computer fights with its infantry: it remembers where the enemy was seen, moves in bounds from cover to cover while
-// others keep firing, and storms trenches with a drill. One group pins the defenders, another works round to the flank,
+// How the computer fights with its infantry: it remembers where the enemy was seen, pins him with some squads
+// while others go round the side, gives ground before a squad is lost, and storms trenches with a drill. One group pins the defenders, another works round to the flank,
 // throws grenades, drops in and clears along the trench.
 import { UNITS, GUNS } from './data.js';
-import { HALF, clamp } from './map.js';
+import { HALF, clamp } from './map.js'; import { squad } from './squad.js'; import { fallBack } from './drills.js';
 const hyp = Math.hypot, R = u => UNITS[u.type].role, foot = u => UNITS[u.type].move === 'foot', D = (a, b) => hyp(a.x - b.x, a.z - b.z);
 
 // Last known positions, forgotten after forty seconds or once somebody has looked and found nothing.
@@ -47,16 +47,26 @@ export function raid(sim, team, A, free, known, main, gun) { const s = team ? -1
 function support(sim, team, list, Q, way) { list.forEach((u, i) => { let to = null; for (const da of [0, .3, -.3, .6, -.6]) for (const r of foot(u) ? [70, 84] : [92, 112]) { const a = way + da + (i - 1) * .12, x = Q.x + Math.cos(a) * r, z = Q.z + Math.sin(a) * r; if (to || Math.abs(x) > HALF - 12 || Math.abs(z) > HALF - 12 || !sim.map.cost[UNITS[u.type].move][sim.map.cell(x, z)] || !sim.los(x, z, 2.5, Q.x, Q.z, 1.7)) continue; to = [x, z]; }
   if (to) sim.order(team, [u.id], { type: 'amove', x: to[0], z: to[1], face: Math.atan2(Q.z - to[1], Q.x - to[0]) }); }); }
 
-// In a firefight: win it first, then move. Men caught in the open step into cover close by. Once this side has the upper hand
-// half the squads dash to the next piece of cover while the other half fire, then they swap. Returns true if it gave the orders.
-export function bounds(sim, team, A, u, o, known, list) { if (!foot(u) || R(u) === 'drone') return false; const near = known.filter(k => !k.air && D(k, u) < 115); if (!near.length) return false; const now = u.orders[0]; if (now?.auto || A.job[u.id] === 'b' && now?.type === 'move') return true;
-  const m = sim.map, hit = u.hit && sim.tick - u.hit.at < 30, bare = sim.cover(u) < .4, spot = (dir, turns, far, back) => { let best = null, bv = back; for (const da of turns) for (const r of far) { const x = u.x + Math.cos(dir + da) * r, z = u.z + Math.sin(dir + da) * r; if (Math.abs(x) > HALF - 10 || Math.abs(z) > HALF - 10) continue; const q = m.cell(x, z); if (!m.cost.foot[q] || m.water[q] || near.some(k => hyp(k.x - x, k.z - z) < 24) || list.some(v => v !== u && foot(v) && hyp(v.x - x, v.z - z) < 7)) continue;
-      const v = Math.cos(da) * r / 26 * (back ? .2 : 1) + (m.trench[q] ? 1 : m.urban[q] ? .8 : m.forest[q] ? .65 : 0) + (sim.wrecks.some(w => hyp(w.x - x, w.z - z) < 6) ? .55 : 0); if (v > bv) { bv = v; best = [x, z]; } } return best; };
-  const go = p => { A.job[u.id] = 'b'; sim.order(team, [u.id], { type: 'move', x: p[0], z: p[1], face: Math.atan2(near[0].z - p[1], near[0].x - p[0]) }); return true; }, dir = Math.atan2(o.z - u.z, o.x - u.x);
-  if (hit && bare && u.sup > 20 && u.sup < 75) { const p = spot(dir, [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.14], [6, 12, 17], .5); if (p) return go(p); }
-  if (D(u, o) < o.r + 6) return false; const pals = list.filter(v => v !== u && D(v, u) < 70), men = pals.filter(foot); if (!men.length || !pals.some(v => v.w.some(q => q.target))) return false;
-  const ours = pals.reduce((n, v) => n + worth(v), worth(u)), theirs = near.reduce((n, k) => n + k.cost * (1 - .7 * (sim.byId.get(k.id)?.sup || 0) / 100), 0); if (ours < theirs * 1.8) return false;
-  if (Math.floor(sim.tick / 60) % 2 !== [...men, u].map(v => v.id).sort((a, b) => a - b).indexOf(u.id) % 2 || u.sup > 60) return false; const p = spot(dir, [0, .45, -.45, .9, -.9], [15, 26], 0); return p ? go(p) : false; }
+// Fix and flank. Where some squads are trading fire with the enemy, another that is not pinned goes round by a covered way
+// and comes in from the side. A few at a time, never the same way twice in a row. Returns the units it is using.
+export function flank(sim, team, A, free, known) { const L = A.flanks ??= {}, used = new Set(), foesNear = (x, z, r, not) => known.some(k => !k.air && !not?.has(k.id) && hyp(k.x - x, k.z - z) < r);
+  for (const id in L) { const f = L[id], u = sim.byId.get(+id), over = !u || u.team !== team || u.hp <= 0 || u.broken || u.in || sim.tick - f.t > 420 || !known.some(k => k.foot && D(k, f) < 45); if (over || f.in && !u.orders.length || u.sup > 80 && !f.in) { delete L[id]; if (u && A.job[id] === 'f') delete A.job[id]; continue; }
+    used.add(+id); if (!f.in && (!u.orders.length || D(u, f.at) < 7)) { f.in = 1; sim.order(team, [u.id], { type: D(u, f) < 42 && sim.byId.get(f.foe)?.sup > 45 ? 'assault' : 'amove', x: f.x, z: f.z, face: Math.atan2(f.z - u.z, f.x - u.x) }); } }
+  if (used.size >= 3 || (A.flankWait || 0) > sim.tick) return used; const squads = free.filter(u => R(u) === 'rifle' && !used.has(u.id) && !u.lurk);
+  for (const k of known.filter(k => k.foot && sim.tick - k.t < 60)) { if (Object.values(L).some(f => D(f, k) < 50)) continue; const fixing = squads.filter(u => D(u, k) < 100 && u.w.some(s => s.target)); if (!fixing.length) continue;
+    const u = squads.filter(u => D(u, k) < 170 && u.sup < 35 && u.hp > UNITS[u.type].hp * .55 && (fixing.length > 1 || !fixing.includes(u))).sort((a, b) => D(a, k) + (fixing.includes(a) ? 50 : 0) - D(b, k) - (fixing.includes(b) ? 50 : 0))[0]; if (!u) continue;
+    const pin = fixing.filter(v => v !== u), axis = Math.atan2(pin.reduce((n, v) => n + v.z, 0) / pin.length - k.z, pin.reduce((n, v) => n + v.x, 0) / pin.length - k.x), group = new Set(known.filter(q => D(q, k) < 28).map(q => q.id)); let best = null, bv = -.4;
+    for (const da of [1.25, -1.25, 1.65, -1.65, 2, -2]) for (const r of [38, 52]) { const x = k.x + Math.cos(axis + da) * r, z = k.z + Math.sin(axis + da) * r; if (Math.abs(x) > HALF - 12 || Math.abs(z) > HALF - 12) continue; const q = sim.map.cell(x, z); if (!sim.map.cost.foot[q] || sim.map.water[q] || foesNear(x, z, 42, group)) continue;
+      const mx = (u.x + x) / 2, mz = (u.z + z) / 2, hide = (px, pz) => sim.los(k.x, k.z, 1.9, px, pz, 1.7) ? 0 : 1, m = sim.map, v = hide(x, z) * .5 + hide(mx, mz) * .6 + (m.forest[q] || m.trench[q] || m.urban[q] ? .6 : m.brush[q] ? .3 : 0) - hyp(x - u.x, z - u.z) / 130 - (A.lastSide === Math.sign(da) ? .15 : 0) + sim.rand() * .25; if (v > bv) { bv = v; best = { x, z, side: Math.sign(da) }; } }
+    A.flankWait = sim.tick + 40; if (!best) continue; A.lastSide = best.side; L[u.id] = { x: k.x, z: k.z, foe: k.id, at: { x: best.x, z: best.z }, t: sim.tick }; A.job[u.id] = 'f'; used.add(u.id); A.flankWait = sim.tick + 90; sim.order(team, [u.id], { type: 'move', x: best.x, z: best.z, face: Math.atan2(k.z - best.z, k.x - best.x) }); break; }
+  return used; }
+
+// A squad that is losing does not wait to be wiped out. It goes back to cover while it still can, behind smoke when there is some, and fights from there.
+export function giveGround(sim, team, A, list, known) { for (const u of list) { if (!foot(u) || !squad(u) || u.orders[0]?.auto || sim.settled(u) && u.hp > UNITS[u.type].hp * .3 || sim.tick - (u.fled ?? -999) < 250 || sim.tick - (u.hit?.at ?? -999) > 25) continue; const left = u.hp / UNITS[u.type].hp; if (left > .5 || u.sup < 40) continue;
+    const near = known.filter(k => !k.air && D(k, u) < 100).reduce((n, k) => n + k.cost * (1 - .6 * (sim.byId.get(k.id)?.sup || 0) / 100), 0), pals = list.filter(v => v !== u && D(v, u) < 60 && v.w.some(s => s.target)).reduce((n, v) => n + worth(v), worth(u)); if (near < pals * 1.15) continue; delete A.job[u.id]; fallBack(sim, u); } }
+
+// An attack that keeps failing is called off for a while and tried somewhere else. Returns the objectives to leave alone for now.
+export function stalled(sim, team, A, main) { const S = A.stall ??= { id: null, off: {} }, lost = sim.teams[team].losses; if (S.id !== main) { S.id = main; S.t = sim.tick; S.lost = lost; } else if (sim.tick - S.t > 700) { if (lost - S.lost >= 4) S.off[main] = sim.tick + 700; S.t = sim.tick; S.lost = lost; } return id => (S.off[id] || 0) > sim.tick; }
 
 // Attack drones come from somewhere. A team that keeps launching from the same place gets a few mortar rounds, when there are points to spare.
 export function huntDrones(sim, team, A, mine, gun) { const P = A.pads ??= {}; for (const s of sim.shots) if (s.team !== team && s.w === 'fpv') { const p = P[s.by] ??= { n: 0 }; if (p.last !== s.id) { p.last = s.id; p.n++; p.x = s.x; p.z = s.z; p.t = sim.tick; } }

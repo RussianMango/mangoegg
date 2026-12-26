@@ -87,6 +87,11 @@ export const RULES = {
   dugIn: { near: 3, splash: .4, last: .25 },
   homeRate: 2.2, // the main base repairs and rearms this many times faster than a supply truck
   zoneSupply: 2, // a zone you hold repairs and rearms like a supply truck, this many times slower
+  // Gunfights between squads. fade: how much of a rifle's accuracy is lost by its full range. side: how far off their front counts as the flank, in radians,
+  // wheel: how fast they turn to meet it, open and shock: cover lost and extra suppression from there. pinned: suppression that stops them getting up.
+  // pause: ticks of shooting between rushes, react: ticks to take in a new enemy, patience: ticks before they go anyway, sprint: how much faster than walking, lull: chance of a pause after each burst.
+  // steady: how fast fear passes, as a share of itself each second. lurk: how near an ambush lets you come. shaken: how much sooner a squad that has lost men gives way. numb: each burst adds less to men already under fire, so one squad harasses, two pin, three break.
+  fight: { fade: .84, side: 1.05, wheel: .3, open: .5, shock: 1.7, kill: 1.55, pinned: 58, pause: [22, 55], react: 12, patience: 70, sprint: 1.25, lull: .13, steady: .085, lurk: 46, shaken: 190, numb: 125 },
   digTime: 11, nerve: .62, supplyRadius: 42, baseRadius: 62,
 };
 // Field works. A supply truck within RULES.build.reach is all they need: the material comes off its load.
