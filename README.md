@@ -6,6 +6,7 @@ The MangoEgg website and its games, made by RussMango.
 - `updates.js`: every game's updates. Add new ones at the top of the `LOG` list, and they show on the home page and the game's page.
 - Pix Life isn't out yet: its page has screenshots and a "Coming soon" button. Don't link to a playable version.
 - `play/`: Night Owl. Patch notes are in `play/patch-notes.js`.
+- `grand-prix/`: Grand Prix team boss, a racing management game. Plain scripts in `js/`, no build step. Its save (`gpboss2`) stays in the browser and is not in player accounts yet. The circuit outlines in `js/tracks.js` are from f1-circuits (MIT, licence in the file).
 - `phase-line/`: Phase Line, a 3D strategy game with online co-op. It has its own README and tests.
 
 - `account.js` and `account/`: player accounts, in the Supabase project "mangoegg". Every page and game loads `account.js`, which copies each game's saves to the player's account and back. `account/setup.sql` is the whole database. A new game needs its save keys in `GROUPS` in `account.js`, its slots in `setup.sql`, and `mangoSync.start('its name')` before it reads a save. The key in `account.js` is meant to be public; never commit the secret one.

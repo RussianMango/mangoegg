@@ -1,6 +1,7 @@
 // Every game's updates, newest first. Add an entry at the top: [game, date, title, [lines]]
-// Games: 'owl' (Night Owl), 'line' (Phase Line), 'pix' (Pix Life). The home page shows the newest of each, and a game's own page shows all of its entries.
+// Games: 'owl' (Night Owl), 'line' (Phase Line), 'gp' (Grand Prix team boss), 'pix' (Pix Life). The home page shows the newest of each, and a game's own page shows all of its entries.
 const LOG = [
+['gp','Dec 27, 2026','Grand Prix team boss is here',['My racing management game: take over one of 11 teams, or start your own with your own name and colours.','Sign drivers with moods and traits, design parts for each car, hire staff, find sponsors and keep the board happy.','Practice, knockout qualifying and live races with tyre, engine and battery calls, on 24 real circuits.','Follow your driver around the track, by day or at night.']],
 ['line','Dec 26, 2026','Smarter, more realistic gunfights',['Squads under fire now advance in rushes: one team runs while the other shoots, then they swap. Every soldier finds his own cover, pops up to fire and ducks to reload.','Flanking matters. Fire from the side cuts through cover and pins men fast, and they shout which side it is coming from.','One squad only harasses, two pin the enemy down and three break him. Long-range fire keeps heads down, and close range decides the fight.','The enemy pins you with some squads and sends others round the side. It waits in ambush in houses and woods, pulls back before a squad is lost, strikes back for ground it has just lost, and tries somewhere else when an attack keeps failing.']],
 ['line','Dec 23, 2026','Kazakhstan joins',['A seventh army to play or fight against: T-72BA tanks, BTR-82As, Arlan armoured cars built in Kazakhstan, the Shilka, the Aibat mortar carrier, Mi-35M helicopters and FPV drones.','Soldiers wear the new MultiCam field uniform and carry AK-74Ms, and they speak Kazakh. The voices come from KazakhTTS2 by ISSAI, Nazarbayev University (CC BY 4.0, changed in pitch and tone).']],
 ['line','Dec 23, 2026','Anti-drone guns at the bases',['Both main bases now have two radar-guided gun posts that shoot down every attack drone before it can hit anything there.','It works for the enemy too: drones you send into their base are shot down.']],
@@ -33,7 +34,7 @@ const LOG = [
 ['owl','Dec 21, 2026','Fluid motion',['Nyx\'s idle, walk and run now blend smoothly, and she leans into turns and dashes.','Enemies turn smoothly instead of snapping to face you.']],
 ['owl','Dec 21, 2026','Courier Run, rebuilt',['A new hand-built map in three zones: a graffiti alley, Helix Square and a loading dock.','Meet PIP, a four-legged courier with a little LED face.']],
 ['owl','Dec 21, 2026','Bosses fight back',['Bosses now fight in three phases and hit 35% harder.','When a boss goes down, every enemy left goes down with it.']]];
-const GAMES = { owl: 'Night Owl', line: 'Phase Line', pix: 'Pix Life' };
+const GAMES = { owl: 'Night Owl', line: 'Phase Line', gp: 'Grand Prix', pix: 'Pix Life' };
 const latest = document.getElementById('latest'), log = document.getElementById('log');
 if (latest) {   // the home page: up to two per game
   const seen = {};
