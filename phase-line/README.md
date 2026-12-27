@@ -26,6 +26,7 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 - **Squad drills**: on both sides, men get down or run clear when shells fall, shoot at incoming attack drones or duck under trees, and throw grenades at enemies in cover.
 - **Storm** (N): infantry run at a trench or house without stopping, clear it and hold it. Pin the defenders with fire first. Vehicles hang back and shoot.
 - **The computer** remembers where it saw you, pins you with some squads while others go round the side, lies in wait in houses and woods, pulls a squad back before it is lost, calls off attacks that keep failing, and storms trenches with one group firing while another goes in.
+- **First person**: with infantry picked, `P` or Take control puts the player in one soldier's boots (`js/first.js`). The squad's position follows him and the others fight beside him. The player's own game works out what his rounds strike, and the host checks range, rate of fire and ammunition before anyone is hurt (`js/lead.js`, numbers in `RULES.lead`). If he falls, the player is the next man.
 - **Gunfights**: squads under fire advance in rushes, one team running while the other shoots, and take cover by themselves. One squad harasses, two pin, three break. Fire from the side cuts through cover (`js/squad.js`, numbers in `RULES.fight`). `js/men.js` gives every soldier his own place and cover on screen.
 - **Cover**: units in trees, bushes and houses are hidden until they fire from one spot for about 20 seconds, or an enemy walks right up.
 - **Trenches and bunkers**: most shells hit the earth instead of the men, and shelling alone always leaves about a quarter of a squad alive. It still pins them down, so storm in behind it.
@@ -58,6 +59,7 @@ The host gets a six-letter code and an invite link. PeerJS's free public server 
 | `js/map.js` | Builds a battlefield's ground, roads, houses and cover |
 | `js/sim.js`, `js/path.js` | The battle rules and pathfinding, no graphics |
 | `js/drills.js` | What squads do by themselves: shelling, drones, clearing trenches |
+| `js/first.js`, `js/lead.js` | First person: the soldier's view, controls and rounds, and the rules for leading a squad |
 | `js/squad.js`, `js/men.js` | What a squad does in a gunfight, and what each man in it does |
 | `js/ai.js`, `js/tactics.js` | The computer commander, and how it moves and storms |
 | `js/models.js`, `js/world.js`, `js/units.js`, `js/fx.js` | Models, landscape, units, effects |

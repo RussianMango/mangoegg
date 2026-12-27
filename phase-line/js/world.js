@@ -4,7 +4,7 @@ import { MAP, HALF, CELL, N, WORLD, WH, WN, WATER, BRIDGE, BASES, noise, smooth,
 import { FOG_N, LAND_N } from './sim.js';
 import { house, trees, Kit } from './models.js'; import { MOODS } from './places.js'; import { daylight } from './daylight.js';
 
-export const shared = { lit: { value: new THREE.Vector3(1, 1, 1) }, fogMap: { value: null }, landMap: { value: null }, trenchMap: { value: null }, time: { value: 0 } };
+export const shared = { lit: { value: new THREE.Vector3(1, 1, 1) }, fogMap: { value: null }, landMap: { value: null }, trenchMap: { value: null }, time: { value: 0 }, near: { value: 0 } };
 export const BLUE = new THREE.Color('#3fa9ff'), RED = new THREE.Color('#ff4a38');
 
 // Adds fog of war to a material; optionally camouflage, wind sway, terrain grain and the front line.
@@ -14,7 +14,7 @@ export const MARKS = 6, parts = (camo = 0) => ({ wear: { value: new THREE.Vector
 export function dress(mat, { fow = true, camo = false, sway = false, ground = false, water = false, wear = false } = {}, own = still) {
   mat.customProgramCacheKey = () => [fow, camo, sway, ground, water, wear].join();
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { fogMap: shared.fogMap, landMap: shared.landMap, uTime: shared.time, trenchMap: shared.trenchMap, uRoll: own.roll, uKick: own.kick, uScheme: own.scheme, ...(wear && { uWear: own.wear, uDroop: own.droop, uMarks: own.marks }) });
+    Object.assign(s.uniforms, { fogMap: shared.fogMap, landMap: shared.landMap, uTime: shared.time, uNear: shared.near, trenchMap: shared.trenchMap, uRoll: own.roll, uKick: own.kick, uScheme: own.scheme, ...(wear && { uWear: own.wear, uDroop: own.droop, uMarks: own.marks }) });
     s.vertexShader = 'varying vec3 vW; varying vec3 vO; uniform float uTime;\n' + (camo ? 'attribute float camo; attribute vec4 part; uniform vec2 uRoll; uniform float uKick; varying float vCamo; varying vec3 vBelt;\n' : '') + (wear ? 'uniform vec4 uWear; uniform float uDroop;\n' : '') + s.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vO=position; ${camo ? `vCamo=camo; { float ro=position.z<0.?uRoll.x:uRoll.y; vBelt=vec3(0.);
         if(part.w>4.5){ float an=uTime*part.z; vec2 q=transformed.yz; transformed.yz=mat2(cos(an),sin(an),-sin(an),cos(an))*q; }
@@ -23,10 +23,11 @@ export function dress(mat, { fow = true, camo = false, sway = false, ground = fa
         else if(part.w>1.5){ vBelt=vec3(1.,position.y>part.x?-ro:ro,0.); ${wear ? 'if(uWear.z*position.z>0.) transformed=vec3(0.,.4,0.);' : ''} }
         else if(part.w>.5){ float an=-ro/part.z; vec2 q=transformed.xy-part.xy; transformed.xy=part.xy+vec2(q.x*cos(an)-q.y*sin(an),q.x*sin(an)+q.y*cos(an)); } }` : ''} ${sway ? `{ float ph=0.; \n#ifdef USE_INSTANCING\n ph=instanceMatrix[3][0]*.13+instanceMatrix[3][2]*.17;\n#endif\n float k=smoothstep(.5,7.,position.y); transformed.x+=sin(uTime*1.5+ph)*k*.22; transformed.z+=cos(uTime*1.1+ph)*k*.15; }` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n { vec4 w=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n w=instanceMatrix*w;\n#endif\n vW=(modelMatrix*w).xyz; }`);
-    s.fragmentShader = `varying vec3 vW; varying vec3 vO; uniform float uTime; uniform sampler2D fogMap; uniform sampler2D landMap; ${camo ? 'varying float vCamo; varying vec3 vBelt; uniform float uScheme;' : ''} ${wear ? `uniform vec4 uWear; uniform vec4 uMarks[${MARKS}];` : ''} uniform sampler2D trenchMap;
+    s.fragmentShader = `varying vec3 vW; varying vec3 vO; uniform float uTime; ${sway ? 'uniform float uNear;' : ''} uniform sampler2D fogMap; uniform sampler2D landMap; ${camo ? 'varying float vCamo; varying vec3 vBelt; uniform float uScheme;' : ''} ${wear ? `uniform vec4 uWear; uniform vec4 uMarks[${MARKS}];` : ''} uniform sampler2D trenchMap;
       float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
       float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${sway ? 'if(uNear>0.&&distance(vW,cameraPosition)<uNear*(.94+.12*h1(gl_FragCoord.xy))) discard;' : ''}
         ${camo ? `vec3 emX=dFdx(vO),emY=dFdy(vO); if(vCamo>5.){ } else if(vCamo>.5){ vec2 q=vO.xz+vO.y*vec2(.8,.55); vec3 k=diffuseColor.rgb;
           if(uScheme>3.5&&uScheme<4.5){ float a=n2(q*vec2(.55,1.1)+3.),b=n2(q.yx*vec2(1.2,.6)+17.); k*=a>.62?vec3(.5,.52,.5):(b>.64?vec3(1.55,1.4,1.15):vec3(1.)); }
           else if(uScheme>2.5&&uScheme<4.5){ vec3 nn=abs(cross(emX,emY)); vec2 g=nn.y*1.1>max(nn.x,nn.z)?vO.xz:(nn.z*1.07>nn.x?vO.xy+7.:vO.zy+13.); g=floor(g*5.)/5.; float a=n2(g*1.1+5.)+.18*h1(g),b=n2(g.yx*1.3+21.)+.18*h1(g+9.); k*=a>.72?vec3(.58,.6,.55):(b>.72?vec3(1.4,1.35,1.2):vec3(1.)); }
@@ -110,8 +111,8 @@ export function buildWorld(scene, map, renderer) { const { fieldAt, riverDist, l
     else if (In && f.edge < 2.4 && R() < .4 && !map.road[j * N + i] && !map.built[j * N + i] && riverDist(x, z) > 18) list.bush.push([x, z, .5 + R() * .6]); }
   const PALE = new THREE.Color('#cdd3da'), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), K = new THREE.Color(), green = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true }), { sway: true });
   // Planted in square tiles, so the graphics card can skip whatever is off screen.
-  const plant = (kind, geo, items, place, shadow) => { const tiles = new Map(), out = []; for (const p of items) { const k = Math.floor(p[0] / 80) + ',' + Math.floor(p[1] / 80); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(p); }
-    for (const L of tiles.values()) { const m = new THREE.InstancedMesh(geo, green, L.length); L.forEach((p, i) => { place(p); m.setMatrixAt(i, M4); m.setColorAt(i, K); const q = Math.floor(p[0] / 8) + ',' + Math.floor(p[1] / 8); if (!flora.has(q)) flora.set(q, []); flora.get(q).push({ kind, m, i, x: p[0], z: p[1], was: null }); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); out.push(m); } return out; };
+  const planted = [], plant = (kind, geo, items, place, shadow) => { const tiles = new Map(), out = []; for (const p of items) { const k = Math.floor(p[0] / 80) + ',' + Math.floor(p[1] / 80); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(p); }
+    for (const L of tiles.values()) { const m = new THREE.InstancedMesh(geo, green, L.length); L.forEach((p, i) => { place(p); m.setMatrixAt(i, M4); m.setColorAt(i, K); const q = Math.floor(p[0] / 8) + ',' + Math.floor(p[1] / 8); if (!flora.has(q)) flora.set(q, []); flora.get(q).push({ kind, m, i, x: p[0], z: p[1], was: null }); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); out.push(m); planted.push([m, kind]); } return out; };
   for (const [n, L] of Object.entries(list)) plant(n, T[n], L, ([x, z, s]) => { M4.compose(V.set(x, map.ground(x, z) - .15, z), Q.setFromAxisAngle(up, R() * 6.28), new THREE.Vector3(s, s * (.9 + R() * .3), s)); K.set(tint[n][R() * tint[n].length | 0]).multiplyScalar(.85 + R() * .3); if (snow) K.lerp(PALE, snow * (n === 'pine' ? .25 : .5 + R() * .3)); }, n !== 'bush');
   // Standing crops and grass give the ground some depth when zoomed in.
   const tuft = new Kit(); for (let i = 0; i < 3; i++) tuft.add(new THREE.ConeGeometry(.16, 1.25, 3), '#fff', { at: [Math.cos(i * 2.1) * .28, .5, Math.sin(i * 2.1) * .28], rot: [i, .22, .12] });
@@ -135,7 +136,12 @@ export function buildWorld(scene, map, renderer) { const { fieldAt, riverDist, l
     S.lo.value.set(.035, .05, .095).lerp(base.low.clone().lerp(V3(clear ? [.62, .72, .8] : mood.low), high), day); S.hi.value.set(.008, .014, .035).lerp(base.high.clone().lerp(V3(clear ? [.16, .34, .62] : mood.high), high), day); S.gl.value.set(.05 * moon, .07 * moon, .12 * moon).lerp(base.glow, day); const l = .2 + .12 * moon; shared.lit.value.set(l * .8, l * .95, l * 1.35).lerp(V3([1, 1, 1]), day); };
   const tx = (n, d) => { const t = new THREE.DataTexture(d, n, n, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   const fogData = new Uint8Array(FOG_N * FOG_N), B = LAND_N * 4, landData = new Uint8Array(B * B); shared.fogMap.value = tx(FOG_N, fogData); shared.landMap.value = tx(B, landData);
-  return { houses, flora, tufts, paint, sun, sunDir, sky, light, fogData, landData, landRes: B, solid };
+  // Seen from a soldier's height those tufts are far too coarse, so each one becomes a patch of thin blades.
+  const blades = []; for (let i = 0; i < 34; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * 3, h = .3 + R() * .4, t = R() * 6.28, w = .022 + R() * .014, x = Math.cos(a) * r, z = Math.sin(a) * r, c = Math.cos(t) * w, s = Math.sin(t) * w, l = (R() - .5) * .3, A = [x - c, -.12, z - s], B = [x + c, -.12, z + s], C = [x + l, h, z + l * .6]; blades.push(...A, ...B, ...C, ...B, ...A, ...C); }
+  const lawn = new THREE.BufferGeometry(); lawn.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3)); lawn.setAttribute('normal', new THREE.Float32BufferAttribute(blades.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); lawn.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(blades.length / 3 * 2), 2)); const near = new Kit(); near.add(lawn, '#fff'); const fine = near.done(), coarse = tufts[0]?.geometry, middle = tufts.map(m => { m.computeBoundingSphere(); return m.boundingSphere.center.clone(); });
+  // Down there the whole map is in view at once, so what is too far away to notice is left out, sooner on a phone.
+  let low = false; const grass = (eye, d, phone) => { shared.near.value = eye ? 2.1 : 0; if (eye || low) for (const [m, kind] of planted) { const c = m.boundingSphere.center; m.visible = !eye || Math.hypot(c.x - eye.x, c.z - eye.z) < (kind === 'crop' ? phone ? 170 : 400 : phone ? 360 : 1200); } low = !!eye; tufts.forEach((m, i) => { const q = eye && Math.hypot(middle[i].x - eye.x, middle[i].z - eye.z); m.visible = eye ? q < (phone ? 95 : 150) : d < 210; m.geometry = eye ? fine : coarse; }); };
+  return { houses, flora, tufts, grass, paint, sun, sunDir, sky, light, fogData, landData, landRes: B, solid };
 }
 // Smooth the coarse ownership grid so the front reads as a flowing line.
 export function softenLand(land, out, B) { const w = (t, i) => i === 0 ? (1 - t) ** 3 / 6 : i === 1 ? (3 * t ** 3 - 6 * t * t + 4) / 6 : i === 2 ? (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6 : t ** 3 / 6, r = LAND_N / B;

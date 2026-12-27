@@ -51,7 +51,7 @@ export class Net {
       const P = sim.players[i]; if (P.name === 'Commander' && p.presence.n) P.name = cleanName(p.presence.n); const q = p.presence.q; if (!Array.isArray(q)) continue; for (const c of q.slice(0, 24)) if (Array.isArray(c) && c[0] > P.ack && fin(c[0]) && typeof c[1] === 'string' && Array.isArray(c[2])) { P.ack = c[0]; if (!this.paused || c[1] !== 'strike') sim.command(i, c[1], c[2]); } } }
 
   // ---- everyone else
-  order(name, args) { if (this.host) return this.hooks.sim().command(this.slot, name, args); this.cmds.push([++this.cmdId, name, args]); while (this.cmds.length > 20 || size(this.cmds) > 3000) this.cmds.shift(); this.tell({ q: this.cmds }); return true; }
+  order(name, args) { if (this.host) return this.hooks.sim().command(this.slot, name, args); if (name === 'lead') this.cmds = this.cmds.filter(c => c[1] !== 'lead'); /* only the latest place matters */ this.cmds.push([++this.cmdId, name, args]); while (this.cmds.length > 20 || size(this.cmds) > 3000) this.cmds.shift(); this.tell({ q: this.cmds }); return true; }
   receive(m) { const d = m.data; if (!d || m.kind !== 'viewer' || !fin(d.h) || m.peer === this.me) return; if (d.h < this.epoch || (d.h === this.epoch && this.hostPeer && m.peer !== this.hostPeer)) return;
     if (this.host) { this.host = false; this.hooks.say('Another player is now hosting', 'blue'); this.hooks.roster(); } this.epoch = d.h; this.hostPeer = m.peer; this.heard = 0;
     try { this.apply(d); } catch (e) { console.warn('bad message', e); } }

@@ -91,6 +91,9 @@ export const RULES = {
   // wheel: how fast they turn to meet it, open and shock: cover lost and extra suppression from there. pinned: suppression that stops them getting up.
   // pause: ticks of shooting between rushes, react: ticks to take in a new enemy, patience: ticks before they go anyway, sprint: how much faster than walking, lull: chance of a pause after each burst.
   // steady: how fast fear passes, as a share of itself each second. lurk: how near an ambush lets you come. shaken: how much sooner a squad that has lost men gives way. numb: each burst adds less to men already under fire, so one squad harasses, two pin, three break.
+  // Leading a squad in first person. limit: ticks without word from the player before the squad looks after itself. pace: top speed. burst and rate: the most rounds at once and per tick.
+  // per: rounds that count as one of the squad's. dmg and sup: for a near miss, a body and a head; a man is 14. low: how much of him standing, kneeling or lying flat hides. arms: seconds between shots, and reach.
+  lead: { limit: 30, pace: 8.5, burst: 16, rate: 1.5, per: 5, range: 175, dmg: [0, 8, 14], sup: [2.5, 7], low: [0, .15, .35], arms: { law: { wait: 5, reach: 140 }, atgm: { wait: 9, reach: 235 }, frag: { wait: 2.5, reach: 36 } } },
   fight: { fade: .84, side: 1.05, wheel: .3, open: .5, shock: 1.7, kill: 1.55, pinned: 58, pause: [22, 55], react: 12, patience: 70, sprint: 1.25, lull: .13, steady: .085, lurk: 46, shaken: 190, numb: 125 },
   digTime: 11, nerve: .62, supplyRadius: 42, baseRadius: 62,
 };

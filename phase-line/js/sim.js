@@ -2,7 +2,7 @@
 // the same seed and orders always give the same battle, and state saves to JSON.
 import { UNITS, WEAPONS, WORKS, GUNS, RULES, COOK, FAULTS, DIFFICULTY, unitKey } from './data.js'; import { darkness, later, loss } from './daylight.js';
 import { mapOf, BASES, HALF, CELL, N, clamp, lerp, rng } from './map.js';
-import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound, scarred } from './scars.js'; import { fortify, unfit } from './forts.js'; import { garrison, siege, calm, domed } from './base.js'; import { squad, flanked, face, aim, rhythm, press, stopLeap, toCover } from './squad.js'; import { takeCover, flak, clearOn, takeOver, fallBack, regroup } from './drills.js';
+import { findPath, nearestOpen } from './path.js'; import { unpack, pack, wound, scarred } from './scars.js'; import { fortify, unfit } from './forts.js'; import { garrison, siege, calm, domed } from './base.js'; import { squad, flanked, face, aim, rhythm, press, stopLeap, toCover } from './squad.js'; import * as first from './lead.js'; import { takeCover, flak, clearOn, takeOver, fallBack, regroup } from './drills.js';
 
 export const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -103,6 +103,7 @@ export class Sim {
   dropPlayer(i) { const p = this.players[i], to = this.players.findIndex((q, j) => j !== i && !q.gone); if (!p || p.gone || to < 0) return; p.gone = true; this.players[to].points += p.points; p.points = 0; for (const u of [...this.units, ...this.teams[0].queue]) if (u.owner === i && (u.team ?? 0) === 0) u.owner = to; }
   // Orders from a player, possibly over the network: only known commands with sane values get through.
   command(player, name, a) { const num = v => typeof v === 'number' && Number.isFinite(v), own = this.players.length ? player : null, ids = Array.isArray(a?.[0]) ? a[0].filter(num).slice(0, 40) : [];
+    if (first.MESSAGES.has(name)) return first.orders(this, name, a, own);
     if (name === 'order') { const o = a[1]; if (!o || !['move', 'amove', 'assault', 'reverse', 'attack', 'stop', 'mount'].includes(o.type)) return false; if (o.type === 'attack' || o.type === 'mount' ? !num(o.target) : o.type !== 'stop' && !(num(o.x) && num(o.z))) return false; const x = clamp(o.x ?? 0, -HALF, HALF), z = clamp(o.z ?? 0, this.prep == null ? -HALF : this.line(x) + RULES.prep.margin, HALF); this.order(0, ids, { type: o.type, x, z, target: o.target, queue: !!o.queue, face: num(o.face) ? o.face : undefined }, own); return true; }
     if (name === 'dismount') { this.dismount(0, ids, own); return true; } if (name === 'hold') { this.setHold(0, ids, !!a[1], own); return true; } if (name === 'smoke') { if (this.prep == null) this.popSmoke(0, ids, own); return true; } if (name === 'undo') return this.undo();
     if (name === 'build') return num(a[1]) && num(a[2]) && num(a[3]) && this.build(0, String(a[0]), clamp(a[1], -HALF, HALF), clamp(a[2], -HALF, HALF), a[3], player || 0); if (name === 'buy') return Object.hasOwn(UNITS, a[0]) && this.buy(0, a[0], own); if (name === 'strike') return num(a[0]) && num(a[1]) && typeof a[2] === 'string' && this.strike(0, a[2], clamp(a[0], -HALF, HALF), clamp(a[1], -HALF, HALF), own); return false; }
@@ -147,7 +148,7 @@ export class Sim {
   // A vehicle standing behind its earth bank, as seen by whoever is shooting from (x, z).
   banked(u, x, z) { if (alt(u) || u.moving || UNITS[u.type].move === 'foot') return false; return this.works.some(w => w.k === 'berm' && w.t >= 1 && Math.hypot(w.x - u.x, w.z - u.z) < 5 && Math.abs(angDiff(w.a, Math.atan2(z - u.z, x - u.x))) < 1.15); }
   visible(u, team) { return u.team === team || u.seen > this.tick; }
-  cover(u) { if (UNITS[u.type].move !== 'foot') return 0; const k = this.map.cell(u.x, u.z), c = Math.max(this.settled(u) ? { trench: .7, house: .68, wood: .5, bags: .56, bunker: .84 }[u.def.k] : 0, this.map.trench[k] ? .7 : this.map.urban[k] ? .6 : this.map.forest[k] ? .45 : 0, u.dug * .4, this.wrecks.some(w => Math.abs(w.x - u.x) < 7 && Math.abs(w.z - u.z) < 7) ? .5 : 0) + (this.settled(u) ? .08 : 0); return u.down > this.tick ? c + (1 - c) * RULES.drill.flat : c; }
+  cover(u) { if (UNITS[u.type].move !== 'foot') return 0; const k = this.map.cell(u.x, u.z), c = Math.max(this.settled(u) ? { trench: .7, house: .68, wood: .5, bags: .56, bunker: .84 }[u.def.k] : 0, this.map.trench[k] ? .7 : this.map.urban[k] ? .6 : this.map.forest[k] ? .45 : 0, u.dug * .4, this.wrecks.some(w => Math.abs(w.x - u.x) < 7 && Math.abs(w.z - u.z) < 7) ? .5 : 0) + (this.settled(u) ? .08 : 0); return u.down > this.tick ? c + (1 - c) * RULES.drill.flat : first.cover(u, c); }
   signature(u) { if (alt(u)) return role(u) === 'uav' ? .6 : 1.35; const foot = UNITS[u.type].move === 'foot', k = this.map.cell(u.x, u.z);
     let s = foot ? (this.map.forest[k] ? .42 : this.map.urban[k] || this.map.trench[k] ? .5 : .8 - .2 * u.dug) : 1.05; if (this.map.brush[k]) s *= foot ? .7 : .55;
     if (!u.moving) s *= .85; if (this.tick - u.fired < 30) s *= 1.7; return Math.min(s, 1.25); }
@@ -216,7 +217,7 @@ export class Sim {
   below(u) { return UNITS[u.type].move === 'foot' && !u.in && (!!this.map.trench[this.map.cell(u.x, u.z)] || this.settled(u) && (u.def?.k === 'trench' || u.def?.k === 'bunker')); }
   suppress(u, s, stay = false) { const foot = UNITS[u.type].move === 'foot'; u.sup = Math.min(100, u.sup + s * (foot ? 1 - this.cover(u) * RULES.nerve : .3));
     const left = u.hp / UNITS[u.type].hp, nerve = foot ? 96 - Math.max(0, .55 - left) * RULES.fight.shaken + (this.settled(u) ? 12 : 0) : 96; // the more they have lost, the less it takes
-    if (u.sup >= Math.min(96, nerve) && !stay && !u.broken && !UNITS[u.type].fixed && left < .55) { u.broken = true; fallBack(this, u); this.emit('broken', { id: u.id, team: u.team, x: u.x, z: u.z }); }
+    if (u.sup >= Math.min(96, nerve) && !stay && !u.broken && !u.lead && !UNITS[u.type].fixed && left < .55) { u.broken = true; fallBack(this, u); this.emit('broken', { id: u.id, team: u.team, x: u.x, z: u.z }); }
     else if (u.broken && u.sup >= 96 && !stay && !u.orders.length && this.tick - u.fled > RULES.rally.again) fallBack(this, u); } // found again: on to other cover
   hurt(t, dmg, by) { if (t.hp <= 0) return; if (alt(t) && WEAPONS[this.byId.get(by)?.w[0]?.id]?.kind === 'small') dmg *= .5; t.hp -= dmg;
     if (t.hp <= 0) { t.hp = 0; const D = UNITS[t.type]; if (D.seats) for (const r of this.unload(t, true)) { r.hp = Math.max(1, r.hp * (D.role === 'tank' ? .7 : .5)); r.sup = 80; } /* whoever was aboard crawls out */ if (!D.fixed) { this.teams[t.team].losses++; this.teams[t.team].tickets -= D.cost / 40; } const k = this.byId.get(by); if (k && k.team !== t.team) { k.kills++; this.teams[k.team].kills++; }
@@ -266,6 +267,7 @@ export class Sim {
     const foot = alive && UNITS[t.type].move === 'foot';
     if (foot && w.he) return this.blast(s.hit ? t.x : s.tx, s.hit ? t.z : s.tz, w.he, 5, w.sup, s.by, s.team, .8, false, s.w, n);
     if (s.hit && alive) { if (foot) { this.alarm(t, s.by, s.tx, s.tz); this.hurt(t, w.dmg * .8 * (1 - this.cover(t)), s.by); this.suppress(t, w.sup); this.emit('puff', { x: t.x, z: t.z }); } else this.strikePlate(t, w, s, s.by); }
+    else if (s.free) this.blast(s.tx, s.tz, w.he || { dmg: 14, radius: 4 }, 5, w.sup, s.by, s.team, .8, false, s.w, n); // a player's rocket goes off wherever it lands
     else { if (alive) this.suppress(t, w.sup * .4); this.emit('puff', { x: s.tx, z: s.tz }); } }
 
   // ---- movement ----------------------------------------------------------
@@ -282,7 +284,7 @@ export class Sim {
     for (const f of foot) if (f.post && !(f.clear > this.tick)) { if (!f.orders.length && !f.broken) f.orders = [{ type: 'move', x: f.post[0], z: f.post[1], face: f.post[2], auto: 'return' }]; f.post = null; } }
   settled(u) { return !!u.def && !u.orders.length && !u.moving; }
   finishOrder(u) { const o = u.orders.shift(); if (o?.def) u.def = o.def; u.path = null; u.stuck = 0; if (o?.type === 'assault') clearOn(this, u, o); }
-  drive(u) {
+  drive(u) { if (u.lead && first.follow(this, u, DT)) return;
     const D = UNITS[u.type], cost = this.map.cost[D.move], foot = D.move === 'foot', o = u.orders[0]; let gx, gz, go = false, reverse = false, rush = false; if (u.leap && o?.type !== 'amove') stopLeap(u);
     if (o) {
       if (o.type === 'attack') { const t = this.byId.get(o.target);
@@ -334,10 +336,10 @@ export class Sim {
   // ---- one tenth of a second ----------------------------------------------
   step() {
     if (this.winner != null) return; this.hold(); this.tick++; this.dark = darkness(this.hour); this.budget = 6; if (this.prep != null) return this.muster(); this.giveWay(); if (this.tick % 3 === 0) this.snares(); if (this.tick % 2 === 0) takeCover(this);
-    for (const u of this.units) { u.px = u.x; u.pz = u.z; u.pa = u.a; u.pta = u.ta; if (!u.in && (this.tick + u.id) % 5 === 0) { this.senseAndTarget(u); toCover(this, u); this.react(u); } }
+    for (const u of this.units) { u.px = u.x; u.pz = u.z; u.pa = u.a; u.pta = u.ta; if (!u.in && (this.tick + u.id) % 5 === 0) { this.senseAndTarget(u); if (!u.lead) { toCover(this, u); this.react(u); } } }
     for (const u of this.units) {
       if (u.in) { u.sup = Math.max(0, u.sup - 6 * DT); continue; } this.drive(u); this.mend(u); this.tellTale(u); if (UNITS[u.type].move === 'foot') u.dug = u.moving ? 0 : Math.min(1, u.dug + DT / RULES.digTime); u.sup = Math.max(0, u.sup - ((this.tick - u.fired > 40 && !u.moving || u.broken && !u.orders.length ? 6 : 4) + (UNITS[u.type].move === 'foot' ? u.sup * RULES.fight.steady : 0)) * DT); face(u, DT); if (u.broken || u.mend) regroup(this, u, DT);
-      for (const s of u.w) { const w = WEAPONS[s.id]; s.cd -= DT; if (u.down > this.tick && UNITS[u.type].move === 'foot' || u.fault & 4 && s === u.w[0]) continue; if (s.cd > 0 || !s.target || !s.ammo || u.hp <= 0) continue; const t = this.byId.get(s.target); if (!t || t.hp <= 0 || t.in) { s.target = 0; continue; }
+      for (const s of u.w) { const w = WEAPONS[s.id]; s.cd -= DT; if (first.alone(u) || u.down > this.tick && UNITS[u.type].move === 'foot' || u.fault & 4 && s === u.w[0]) continue; if (s.cd > 0 || !s.target || !s.ammo || u.hp <= 0) continue; const t = this.byId.get(s.target); if (!t || t.hp <= 0 || t.in) { s.target = 0; continue; }
         if (w.still && u.moving) continue; const d = dist(u, t); if (d > w.range || d < (w.min || 0)) continue; if (w.turret && Math.abs(angDiff(u.ta, Math.atan2(t.z - u.z, t.x - u.x))) > .1) continue; this.fire(u, s, w, t, d); }
     }
     this.separate(); this.skirt(); for (const u of this.units) if (u.in) { const v = this.byId.get(u.in); if (!v || v.hp <= 0) { u.in = 0; continue; } Object.assign(u, { x: v.x, z: v.z, px: v.px, pz: v.pz, a: v.a, pa: v.pa, moving: false }); }
