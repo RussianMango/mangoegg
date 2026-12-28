@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" class="pix"><head><meta charset="utf-8">
+<title>Pix Life music | MangoEgg</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Listen to the music from Pix Life, a pixel art life sim by Mango.">
+<link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="music.css">
+</head><body>
+<header><a class="logo" href="../"><img src="../img/logo.svg" width="42" height="38" alt="">MangoEgg</a><a href="../#games">Games</a><a href="../games/pix-life/">Pix Life</a><a href="./" aria-current="page">Music</a><a href="../forum/#pix">Forum</a><a href="../account/" data-account hidden>Sign in</a><a class="egg" href="https://russianeggplant.github.io/" target="_blank" rel="noopener"><svg width="16" height="28" viewBox="19 1 22 39" aria-hidden="true"><g stroke="#fff6e6" stroke-width="1.4" stroke-linejoin="round"><path d="M33 10c4 4 3 8 6 13 4 8-1 15-9 15s-13-7-10-15c2-5 4-9 6-13z" fill="#7a35c9"></path><path d="M29 9l1-6 4 1-1 5c4 0 6 3 6 6l-5-2-3 4-3-4-5 1c0-3 2-5 6-5z" fill="#4fae4a"></path></g></svg>Egg’s games</a></header>
+<main>
+<canvas id="scene" width="480" height="200" role="img" aria-label="A record player on a window ledge above the city, with a cat watching the view"></canvas>
+<section class="deck in" aria-label="Player">
+<div class="now"><h1 id="name">City lights</h1><p id="about"></p></div>
+<div class="keys">
+<button type="button" id="shuffle" aria-pressed="false" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+<button type="button" id="back" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 24 24"><path class="f" d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
+<button type="button" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="f on" d="M7 4v16l13-8z"/><path class="f off" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+<button type="button" id="next" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24"><path class="f" d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
+<button type="button" id="again" aria-pressed="false" aria-label="Repeat this song" title="Repeat this song"><svg viewBox="0 0 24 24"><path d="M4 11V7h15M16 4l3 3-3 3M20 13v4H5M8 14l-3 3 3 3"/></svg></button>
+</div>
+<label class="vol" id="volbox"><span>Volume</span><input type="range" id="vol" min="0" max="100" value="80"></label>
+<div class="seek"><span id="at">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Place in the song"><span id="long">0:00</span></div>
+<p id="oops" role="status" hidden>This song didn’t load. Check your connection and press play again.</p>
+</section>
+<section class="songs in"><h2>All the songs</h2><ol id="list"></ol></section>
+</main>
+<footer><span>Made by Mango</span><a href="../games/pix-life/">Look inside Pix Life</a></footer>
+<audio id="audio" preload="metadata"></audio>
+<script src="scene.js"></script>
+<script src="player.js"></script>
+<script src="../account.js"></script>
+</body></html>

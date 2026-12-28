@@ -5,6 +5,7 @@ The MangoEgg website and its games, made by RussMango.
 - `index.html`: the home page. `games/` has a page for each game, `site.css` the look of them all, and `img/` their pictures.
 - `updates.js`: every game's updates. Add new ones at the top of the `LOG` list, and they show on the home page and the game's page.
 - Pix Life isn't out yet: its page has screenshots and a "Coming soon" button. Don't link to a playable version.
+- `music/`: the music from Pix Life, for anyone to listen to. `songs/` are recordings of the game's own tunes, `scene.js` has the list of songs, their covers and the picture, and `player.js` plays them. A new song needs its mp3 and a line in `SONGS`.
 - `play/`: Night Owl. Patch notes are in `play/patch-notes.js`.
 - `grand-prix/`: Grand Prix team boss, a racing management game. Plain scripts in `js/`, no build step. Its save (`gpboss2`) stays in the browser and is not in player accounts yet. The circuit outlines in `js/tracks.js` are from f1-circuits (MIT, licence in the file).
 - `phase-line/`: Phase Line, a 3D strategy game with online co-op. It has its own README and tests.
