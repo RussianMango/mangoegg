@@ -58,9 +58,11 @@ export function battery(k, n, x, z, shells, over) { const key = launchKey(k, n);
 // Ammunition burning in a wreck. string: rounds going off one after another, jet: propellant roaring out of the hatches.
 export const cook = (k, x, z, delay = 0) => { if (ready('c:' + k)) emit('c:' + k, x, z, { v: k === 'jet' ? .5 : .55, size: 100, delay, wet: .3 }); };
 export const whistle = (x, z) => emit('whistle', x, z, { v: .55, size: 80, rate: rr(.9, 1.2) });
-// A single round from the player's own rifle.
-export function crack(type, x, z) { const g = gunKey(type, 'rifle'), k = g && '1' + g.slice(1); heat = Math.min(1, heat + .012); if (!k || !bank[k]?.length) { if (k) stock([k]); return emit('hmg', x, z, { v: .4, size: 60 }); } emit(k, x, z, { v: .62, size: 62, wet: .3 }); }
-export const warm = type => { const g = gunKey(type, 'rifle'); if (g) stock(['1' + g.slice(1)]); };
+// A single round from the player's own rifle or machine gun.
+export function crack(type, x, z, w = 'rifle') { const g = gunKey(type, w), k = g && '1' + g.slice(1); heat = Math.min(1, heat + .012); if (!k || !bank[k]?.length) { if (k) stock([k]); return emit('hmg', x, z, { v: .4, size: 60 }); } emit(k, x, z, { v: .62, size: 62, wet: .3 }); }
+export const warm = type => { const l = ['rifle', 'mg'].map(w => gunKey(type, w)).filter(Boolean).map(g => '1' + g.slice(1)); if (l.length) stock(l); };
+// The player's own boots, on earth or on something hard.
+let boot; export function step(v, hard) { if (!ctx || muted || ctx.state !== 'running') return; if (!boot) { boot = ctx.createBuffer(1, 4400, 44100); const d = boot.getChannelData(0); for (let i = 0; i < 4400; i++) d[i] = (R() * 2 - 1) * Math.exp(-i / 700) * Math.min(1, i / 60); } const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = gain(v, world); s.buffer = boot; s.playbackRate.value = rr(.8, 1.15); f.type = 'lowpass'; f.frequency.value = hard ? 1900 : 750; s.connect(f).connect(g); s.start(); s.onended = () => g.disconnect(); }
 export function impact(x, z, big) { emit('clang', x, z, { v: big ? .8 : .4, size: 60, rate: big ? .75 : rr(1, 1.4) }); if (R() < .35) emit('ricochet', x, z, { v: .4, size: 55, delay: rr(0, .06) }); }
 export function dirt(x, z) { if (free('dirt', 60)) emit('dirt', x, z, { v: .35, size: 45 }); }
 export function nearMiss(x, z) { const { d } = locate(x, z); if (d > 95) return; const n = 1 + (R() * 3 | 0); for (let i = 0; i < n; i++) emit('snap', x + rr(-30, 30), z + rr(-30, 30), { v: .42, size: 40, wet: .12, rate: rr(.85, 1.25), delay: rr(0, .5) }); if (R() < .22) emit('ricochet', x + rr(-20, 20), z + rr(-20, 20), { v: .34, size: 45, delay: rr(.05, .4) }); }

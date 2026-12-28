@@ -1,6 +1,6 @@
 // Computer commander. Plays by the player's rules: same orders, same fog, same shop.
 import { UNITS, WEAPONS, GUNS, RULES } from './data.js';
-import { BASES } from './map.js'; import { HQ } from './base.js'; import { remember, raid, flank, giveGround, stalled, huntDrones } from './tactics.js';
+import { BASES } from './map.js'; import { HQ } from './base.js'; import { goalOf } from './lead.js'; import { remember, raid, flank, giveGround, stalled, huntDrones } from './tactics.js';
 // How many of each the commander likes to have, compared with the others. Infantry carry the line and vehicles back them up.
 const MIX = { rifle: 19, tank: 3.4, ifv: 3, at: 4, recon: 1.1, mortar: 1.4, truck: 1, heli: 1.1, aa: .8, drone: 2.6, uav: .8 };
 const R = u => UNITS[u.type].role;
@@ -57,8 +57,10 @@ export function think(sim, team, help) {
   open.sort((a, b) => score(a) - score(b));
   // With most of the ground in hand, go for their base. Once started, see it through unless the ground is lost again.
   const held = sim.objectives.filter(o => o.owner === team).length, all = sim.objectives.length; A.storm = fighters.length >= (A.storm ? 4 : 8) && held >= all * (A.storm ? .4 : .6) && held > sim.objectives.filter(o => o.owner === 1 - team).length; if (A.storm || !open.length) open.unshift({ id: 'base', x: BASES[1 - team].x, z: BASES[1 - team].z, r: HQ.r });
+  // The player on foot has pointed somewhere: that is where the main effort goes.
+  const goal = help && goalOf(sim, help.led); if (goal) { const o = sim.objectives.find(o => D(o, goal) < o.r + 12) || { id: 'p' + goal.at, x: goal.x, z: goal.z, r: 18 }; if (open.includes(o)) open.splice(open.indexOf(o), 1); open.unshift(o); }
   const [main, side] = open; A.target = main.id;
-  const split = side && free.length > 4 && threat(side) < 200 ? near(side, free.filter(u => R(u) !== 'tank' && R(u) !== 'mortar')).slice(0, Math.floor(free.length / 3)) : [];
+  const split = side && free.length > 4 && threat(side) < 200 ? near(side, free.filter(u => R(u) !== 'tank' && R(u) !== 'mortar')).slice(0, Math.floor(free.length / (goal ? 5 : 3))) : [];
   const busy = raid(sim, team, A, free, known, main, gun); free = free.filter(u => !busy.has(u.id)); giveGround(sim, team, A, free, known); const round = flank(sim, team, A, free, known); free = free.filter(u => !round.has(u.id) && u.orders[0]?.auto !== 'cover');
   const near2 = fighters.filter(u => D(u, main) < 130).length;
   // Fresh infantry far from the fight ride there in a fighting vehicle, which drops them just short of it.
@@ -66,7 +68,7 @@ export function think(sim, team, help) {
     else if (!cargo.length && !rides[v.id] && D(v, base) < 90 && D(v, main) > 170) { const u = free.find(u => R(u) === 'rifle' && D(u, v) < 45 && !u.orders.some(o => o.type === 'mount')); if (u) { rides[v.id] = sim.tick + 90; sim.order(team, [v.id], { type: 'stop' }); sim.order(team, [u.id], { type: 'mount', target: v.id }); delete A.job[v.id]; delete A.job[u.id]; } } }
   for (const u of free) { if (u.orders[0]?.type === 'mount' || rides[u.id] > sim.tick && !sim.riders(u).length) continue; const o = split.includes(u) ? side : main;
     // Hold just short of a defended objective until enough friends have caught up.
-    if (o === main && threat(o) > 250 && near2 < 4 && D(u, o) > 130) { const k = 125 / D(base, o); send(u, { id: 'r' + o.id, x: o.x + (base.x - o.x) * k, z: o.z + (base.z - o.z) * k, r: 20 }, 'r' + o.id); } else send(u, o, 'a' + o.id); }
+    if (o === main && !goal && threat(o) > 250 && near2 < 4 && D(u, o) > 130) { const k = 125 / D(base, o); send(u, { id: 'r' + o.id, x: o.x + (base.x - o.x) * k, z: o.z + (base.z - o.z) * k, r: 20 }, 'r' + o.id); } else send(u, o, 'a' + o.id); }
 
   // Somewhere to lie in wait near an objective: a built position, a house, or trees. Each place takes one unit.
   function nest(u, o) { const foot = UNITS[u.type].move === 'foot', used = A.nest ??= {}, m = sim.map, R2 = o.r + 14, list = []; if (UNITS[u.type].alt || !u.w.length) return null; for (const k in used) if (!sim.byId.has(+k) || A.job[k]?.[0] !== 'g') delete used[k];

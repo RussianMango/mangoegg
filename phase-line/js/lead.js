@@ -17,11 +17,11 @@ export function follow(sim, u, DT) { const L = u.lead; if (sim.tick - L.at > R()
 export const cover = (u, c) => u.lead ? c + (1 - c) * R().low[u.lead.low] : c;
 
 // Rounds the player has fired since the last message, and what they struck: [unit, 0 close by, 1 body, 2 head].
-export function shoot(sim, u, n, hits) { const L = u.lead, s = u.w.find(q => q.id === 'rifle'), w = WEAPONS.rifle; if (!L || !s || !(s.ammo > 0) || !num(n)) return false;
+export function shoot(sim, u, n, hits, arm) { const k = arm === 'mg' ? 'mg' : 'rifle', L = u.lead, s = u.w.find(q => q.id === k), w = WEAPONS[k]; if (!L || !s || !(s.ammo > 0) || !num(n)) return false;
   L.load = Math.min(R().burst, (L.load ?? R().burst) + (sim.tick - (L.fed ?? sim.tick)) * R().rate); L.fed = sim.tick; n = clamp(n | 0, 0, Math.floor(L.load)); if (!n) return false; L.load -= n; L.spent = (L.spent || 0) + n; while (L.spent >= R().per) { L.spent -= R().per; s.ammo = Math.max(0, s.ammo - 1); }
   u.fired = sim.tick; let told = false; for (const h of (Array.isArray(hits) ? hits : []).slice(0, n)) { const t = Array.isArray(h) && sim.byId.get(h[0]); if (!t || t.team === u.team || t.hp <= 0 || t.in || hyp(t.x - u.x, t.z - u.z) > R().range) continue; const foot = UNITS[t.type].move === 'foot', part = clamp(h[1] | 0, 0, 2);
-    if (!foot) { if (part) sim.strikePlate(t, { ...w, dmg: 1 }, { x: u.x, z: u.z, w: 'rifle' }, u.id); continue; } if (part) { sim.alarm(t, u.id, t.x, t.z); sim.hurt(t, R().dmg[part], u.id); } sim.suppress(t, R().sup[part ? 1 : 0] * (1 - t.sup / RULES.fight.numb));
-    if (!told) { told = true; sim.emit('shot', { k: 'small', id: u.id, to: t.id, hit: !!part, w: 'rifle', lead: 1 }); } } return true; }
+    if (!foot) { if (part) sim.strikePlate(t, { ...w, dmg: 1 }, { x: u.x, z: u.z, w: k }, u.id); continue; } if (part) { sim.alarm(t, u.id, t.x, t.z); sim.hurt(t, R().dmg[part], u.id); } sim.suppress(t, R().sup[part ? 1 : 0] * (k === 'mg' ? R().heavy : 1) * (1 - t.sup / RULES.fight.numb));
+    if (!told) { told = true; sim.emit('shot', { k: 'small', id: u.id, to: t.id, hit: !!part, w: k, lead: 1 }); } } return true; }
 
 // A grenade, or the squad's rocket or missile, sent to one spot. target: the unit that was in the sights.
 export function launch(sim, u, k, x, z, target) { const L = u.lead, s = u.w.find(q => q.id === k), w = WEAPONS[k], A = R().arms[k]; if (!L || !s || !A || !(s.ammo > 0) || !num(x) || !num(z) || (L.cool?.[k] || 0) > sim.tick) return false;
@@ -29,7 +29,11 @@ export function launch(sim, u, k, x, z, target) { const L = u.lead, s = u.w.find
   const t = sim.byId.get(target), ok = t && t.team !== u.team && t.hp > 0 && !t.in && hyp(t.x - tx, t.z - tz) < 14 && !(w.kind === 'grenade'), shot = { id: sim.nextId++, w: k, by: u.id, team: u.team, to: ok ? t.id : 0, hit: !!ok, free: 1, x: u.x, z: u.z, tx, tz, t: 0, T: Math.max(k === 'frag' ? .9 : .1, d / w.speed) };
   sim.shots.push(shot); sim.emit('shot', { k: w.kind, id: u.id, to: shot.to, hit: shot.hit, w: k, sid: shot.id, lead: 1 }); return true; }
 
+// Where the player wants everyone else to go (ai.js). Without a place, they choose for themselves again.
+export function point(sim, u, x, z) { if (!u.lead) return false; if (!num(x) || !num(z)) { u.lead.goal = null; return true; } u.lead.goal = { x: clamp(x, 8 - HALF, HALF - 8), z: clamp(z, 8 - HALF, HALF - 8), at: sim.tick }; return true; }
+export const goalOf = (sim, led) => led.map(u => u.lead.goal).filter(g => g && sim.tick - g.at < R().goal).sort((a, b) => b.at - a.at)[0];
+
 // Messages from a player. Anything that makes no sense is refused.
 export function orders(sim, name, a, owner) { if (!Array.isArray(a) || !num(a[0])) return false; const u = sim.own(0, [a[0]], owner)[0]; if (!u) return false;
-  if (name === 'lead') return lead(sim, u, a[1], a[2], a[3], a[4], a[5]); if (name === 'shoot') return shoot(sim, u, a[1], a[2]); if (name === 'launch') return typeof a[1] === 'string' && Object.hasOwn(R().arms, a[1]) && launch(sim, u, a[1], a[2], a[3], a[4]); u.lead = null; return true; }
-export const MESSAGES = new Set(['lead', 'shoot', 'launch', 'relieve']);
+  if (name === 'lead') return lead(sim, u, a[1], a[2], a[3], a[4], a[5]); if (name === 'shoot') return shoot(sim, u, a[1], a[2], a[3]); if (name === 'point') return point(sim, u, a[1], a[2]); if (name === 'launch') return typeof a[1] === 'string' && Object.hasOwn(R().arms, a[1]) && launch(sim, u, a[1], a[2], a[3], a[4]); u.lead = null; return true; }
+export const MESSAGES = new Set(['lead', 'shoot', 'launch', 'point', 'relieve']);
