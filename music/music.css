@@ -1,0 +1,26 @@
+/* The Pix Life music page. Colours and the header come from ../site.css */
+#scene{display:block;width:100%;height:clamp(270px,min(41.67vw,54vh),640px);object-fit:cover;object-position:50% 100%;image-rendering:pixelated;background:#3a2147}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px 32px;padding-block:22px 26px;background:var(--band)}
+.deck h1{font-size:clamp(32px,4vw,46px);line-height:1.05}.deck p{color:var(--dim)}#oops{grid-column:1/-1;color:#ffc2b0}
+.keys{display:flex;align-items:center;gap:8px}
+.keys button{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer}
+.keys button:hover{background:#ffffff1c}.keys svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4}.keys .f{fill:currentColor;stroke:none}
+.keys #play{width:68px;height:60px;margin-inline:6px;border-radius:4px;background:#ffb48f;color:#3a1526;box-shadow:0 5px 0 #b0604c}
+.keys #play:hover{background:#ffc9ac}.keys #play:active{transform:translateY(3px);box-shadow:0 2px 0 #b0604c}#play svg{width:32px;height:32px}
+#play .off,.playing #play .on{display:none}.playing #play .off{display:block}
+.keys [aria-pressed=true]{background:#ffd98a;color:#3a1526}.keys [aria-pressed=true]:hover{background:#ffe5ad}
+.vol{display:flex;align-items:center;justify-content:flex-end;gap:14px;font-weight:600;font-size:15px}.vol input{width:130px}
+.seek{grid-column:1/-1;display:flex;align-items:center;gap:14px;font-variant-numeric:tabular-nums;font-size:15px}.seek input{flex:1}
+input[type=range]{--p:0%;height:44px;margin:0;background:none;appearance:none;-webkit-appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;background:linear-gradient(90deg,#ffb48f var(--p),#74507f var(--p))}
+input[type=range]::-moz-range-track{height:8px;background:linear-gradient(90deg,#ffb48f var(--p),#74507f var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-8px;border:0;border-radius:2px;background:#fff0dc}
+input[type=range]::-moz-range-thumb{width:16px;height:24px;border:0;border-radius:2px;background:#fff0dc}
+.songs{padding-block:44px 72px}.songs h2{margin-bottom:16px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:4px 32px;margin:0;padding:0;list-style:none}
+#list button{display:flex;align-items:center;gap:18px;width:100%;padding:10px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#list button:hover{background:var(--band)}#list canvas{flex:none;width:72px;height:72px;image-rendering:pixelated}
+#list button>span{flex:1}#list b{display:block;font:700 24px/1.15 var(--head)}#list small{font-size:15px;color:var(--dim)}#list time{align-self:center}
+#list [aria-current]{background:#ffd98a;color:#3a1526}#list [aria-current]:hover{background:#ffd98a}#list [aria-current] :is(small,time){color:#6b3a45}
+@media(max-width:860px){.deck{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.seek{width:100%}.vol{order:9}}
+@media(max-width:360px){.keys{gap:2px}}
