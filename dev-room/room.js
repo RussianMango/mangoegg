@@ -14,8 +14,8 @@
     const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
     const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     const wide = W > H * 1.1, floor = H - Math.round(Math.max(46, Math.min(74, H * .24))), cx = Math.round(W / 2);
-    const across = Math.max(1, Math.min(count, Math.floor(((wide ? W * .5 : W - 24) - 16 + BOX.gap) / (BOX.w + BOX.gap))));
-    const bay = Math.max(wide ? 124 : Math.min(W - 44, 132), across * (BOX.w + BOX.gap) + 24), left = Math.round(cx - bay / 2), right = left + bay;
+    const across = Math.max(1, Math.min(count, Math.floor(((wide ? W * .6 : W - 14) - 16 + BOX.gap) / (BOX.w + BOX.gap))));
+    const bay = Math.max(wide ? 124 : Math.min(W - 44, 132), Math.min(W - 6, across * (BOX.w + BOX.gap) + 24)), left = Math.round(cx - bay / 2), right = left + bay;
 
     // ---- pieces
     function vase(x, y) { r(x + 2, y - 8, 5, 8, '#3f7f8c'); r(x + 1, y - 6, 7, 4, '#3f7f8c'); r(x + 2, y - 6, 1, 4, '#7cc0c4'); r(x + 3, y - 9, 3, 1, '#2a5a66'); }
